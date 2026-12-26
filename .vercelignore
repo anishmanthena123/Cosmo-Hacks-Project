@@ -6,3 +6,4 @@
 *.mov
 test-results
 playwright-report
+!web/drive.mp4

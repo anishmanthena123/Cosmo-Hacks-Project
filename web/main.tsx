@@ -1,3 +1,12 @@
+import {
+  demo,
+  portable,
+  loadDemo,
+  persistDemo,
+  updateDemo,
+  storageKey,
+  media,
+} from "./demo";
 import { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -57,7 +66,9 @@ const icons = [
   Settings,
 ];
 function App() {
-  const [data, D] = useState<Data | null>(),
+  const [data, D] = useState<Data | null | undefined>(() =>
+      demo ? loadDemo() : undefined,
+    ),
     [page, G] = useState(location.pathname === "/settings" ? 9 : 0),
     [menu, M] = useState(false),
     [err, E] = useState(""),
@@ -66,6 +77,11 @@ function App() {
     [version, K] = useState(0);
   const seq = useRef(0);
   async function reload() {
+    if (demo) return;
+    if (import.meta.env.STATIC_DEMO) {
+      D(null);
+      return;
+    }
     const n = ++seq.current;
     try {
       const d = await api("data");
@@ -115,11 +131,12 @@ function App() {
     );
   function go(s: string) {
     G(pages.indexOf(s));
-    history.replaceState(
-      null,
-      "",
-      s === "Profile Settings" ? "/settings" : "/dashboard",
-    );
+    if (!demo)
+      history.replaceState(
+        null,
+        "",
+        s === "Profile Settings" ? "/settings" : "/dashboard",
+      );
     M(false);
     window.scrollTo(0, 0);
   }
@@ -131,6 +148,17 @@ function App() {
   }
   async function save(path: string, body: unknown) {
     try {
+      if (demo && data) {
+        const next = updateDemo(data, path, body);
+        D(next);
+        try {
+          persistDemo(next);
+          E("");
+        } catch {
+          E("Storage unavailable. Changes will last only until refresh.");
+        }
+        return true;
+      }
       await api(path, body);
       await reload();
       return true;
@@ -172,12 +200,20 @@ function App() {
         <button
           className="logout"
           onClick={() => {
+            if (demo) {
+              if (!portable) location.assign("/");
+              else if (confirm("Reset all demo progress?")) {
+                localStorage.removeItem(storageKey);
+                location.reload();
+              }
+              return;
+            }
             G(0);
             save("logout", {});
           }}
         >
           <LogOut />
-          Sign out
+          {demo ? (portable ? "Reset demo" : "Exit demo") : "Sign out"}
         </button>
       </aside>
       <main className="work">
@@ -198,6 +234,24 @@ function App() {
           </button>
         )}
         <div className="content">
+          {demo && (
+            <div className="row">
+              <b className="eyebrow">
+                Demo · Sample AI analysis & fictional data
+              </b>
+              <small>Local progress · This browser only</small>
+              <button
+                onClick={() => {
+                  if (confirm("Reset all demo progress?")) {
+                    localStorage.removeItem(storageKey);
+                    location.reload();
+                  }
+                }}
+              >
+                Reset demo
+              </button>
+            </div>
+          )}
           <div className="eyebrow">
             {[p.team, p.position].filter(Boolean).join(" / ") ||
               "Athlete workspace"}
@@ -215,12 +269,16 @@ function App() {
               {v?.duration ? <Room v={v} focus={focus} key={version} /> : null}
               <div className="grid">
                 <Library select={select} />
-                <UploadFilm
-                  select={(id) => {
-                    reload();
-                    select(id);
-                  }}
-                />
+                {demo ? (
+                  <LocalFilm select={select} />
+                ) : (
+                  <UploadFilm
+                    select={(id) => {
+                      reload();
+                      select(id);
+                    }}
+                  />
+                )}
               </div>
               <section className="panel">
                 <h3>Search all film</h3>
@@ -245,6 +303,58 @@ function App() {
         </div>
       </main>
     </context.Provider>
+  );
+}
+function LocalFilm({ select }: { select: (id: string) => void }) {
+  const { save, error, data } = useApp();
+  return (
+    <section className="panel">
+      <h3>Open local footage</h3>
+      <p>
+        Choose a clip you have permission to use. Tag plays and add quizzes
+        here. Local film and its edits clear on refresh. Nothing is uploaded.
+      </p>
+      <input
+        aria-label="Local video"
+        type="file"
+        accept="video/*"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          e.target.value = "";
+          const url = URL.createObjectURL(file),
+            el = document.createElement("video"),
+            id = crypto.randomUUID();
+          const fail = () => {
+            URL.revokeObjectURL(url);
+            error("Choose a playable MP4 or WebM clip.");
+          };
+          el.onerror = fail;
+          el.onloadedmetadata = async () => {
+            if (!Number.isFinite(el.duration) || !el.videoWidth) return fail();
+            media.set(id, url);
+            if (
+              await save("local", {
+                id,
+                name: file.name,
+                team: data.profile.opponent || "Practice",
+                game: "Local only",
+                duration: el.duration,
+                width: el.videoWidth,
+                height: el.videoHeight,
+                fps: 30,
+                status: "Ready",
+                progress: 100,
+                own: 0,
+              })
+            )
+              select(id);
+          };
+          el.preload = "metadata";
+          el.src = url;
+        }}
+      />
+    </section>
   );
 }
 function Library({ select }: { select: (id: string) => void }) {
@@ -388,9 +498,11 @@ function Preferences() {
       <button className="primary">{done ? "Saved" : "Save profile"}</button>
       <p>
         Multimodal provider ·{" "}
-        {data.ai
-          ? "Configured"
-          : "Offline. Set AI_URL and AI_MODEL on the server."}
+        {demo
+          ? "Sample answers only"
+          : data.ai
+            ? "Configured"
+            : "Offline. Set AI_URL and AI_MODEL on the server."}
       </p>
     </form>
   );

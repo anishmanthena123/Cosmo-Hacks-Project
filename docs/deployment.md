@@ -1,12 +1,14 @@
 # Cosmo IQ on free plans
 
-Vercel serves the Vite frontend. It forwards same-origin /api requests to one Render Docker web service. Render runs Express, the existing password and session logic, and FFmpeg. Supabase provides Postgres and a private Storage bucket. Supabase Auth is unused. No browser receives database, storage, mail or AI credentials.
+For a standalone demo, follow section 1 and skip the hosting setup. Use the repository root in Vercel, Node 24, npm ci, npm run build and dist. Keep Vercel system environment variables enabled. Leave API_ORIGIN unset for demo-only deployments. Preserve any existing working production backend configuration. Test Try Demo and refresh /demo on the preview deployment before merging. Verify the deployed source commit in Vercel. The included MP4 is an original animated drill. Local films and their annotations last until reload. Sample progress and demo profile edits use localStorage on the current browser and origin. Reset demo clears them.
+
+For real accounts, Vercel serves the Vite frontend. It forwards same-origin /api requests to one Render Docker web service. Render runs Express, the existing password and session logic, and FFmpeg. Supabase provides Postgres and a private Storage bucket. Supabase Auth is unused. No browser receives database, storage, mail or AI credentials.
 
 Render Free can sleep and lose local files. Only temporary conversion files belong on its disk. Supabase Free has storage, database and bandwidth limits and may pause inactive projects. Use existing free accounts and small authorized samples. Decline upgrades, paid add-ons, paid disks, paid compute and charges. Check current dashboards before deploying. Leave AI credentials unset for a zero-spend demo. Use only plans you qualify for.
 
 ## 1. Review GitHub history first
 
-The development repository is anishmanthena123/Cosmo-Hacks-Project. Commit c12fa90 on main implements email/password signup with optional athlete settings. The deploy/render-supabase branch builds on it. The reported Vercel source is anishmanthena03/cosmo-hacks-project. Confirm the spelling, ownership and your access. A GitHub “Repository not found” error can mean a private repository. Stop if read access fails. Do not initialize a replacement repository.
+The development repository is anishmanthena123/Cosmo-Hacks-Project. Commit c12fa90 on main implements email/password signup with optional athlete settings. The feature/browser-demo branch builds on it. The reported Vercel source is anishmanthena03/cosmo-hacks-project. Confirm the spelling, ownership and your access. A GitHub “Repository not found” error can mean a private repository. Stop if read access fails. Do not initialize a replacement repository.
 
 Open the Vercel project → Settings → Git and check the repository. Under Settings → Environments → Production check the tracked branch. The GitHub default branch can differ. Check the Production deployment's Source commit. In a fresh directory on a machine signed into both GitHub accounts, run the following in Bash or Git Bash. Replace main on the PROD line if Vercel shows another production branch.
 
@@ -19,24 +21,24 @@ git switch --no-track -c review/cosmo-hosting "origin/$PROD"
 git remote add development https://github.com/anishmanthena123/Cosmo-Hacks-Project.git
 git fetch development
 git status --short
-git rev-parse "origin/$PROD" development/deploy/render-supabase
-git log --oneline --left-right "origin/$PROD...development/deploy/render-supabase"
-git diff --stat "origin/$PROD" development/deploy/render-supabase
+git rev-parse "origin/$PROD" development/feature/browser-demo
+git log --oneline --left-right "origin/$PROD...development/feature/browser-demo"
+git diff --stat "origin/$PROD" development/feature/browser-demo
 git bundle create ../cosmo-before-sync.bundle --all
 git bundle verify ../cosmo-before-sync.bundle
-git merge-base "origin/$PROD" development/deploy/render-supabase
+git merge-base "origin/$PROD" development/feature/browser-demo
 ```
 
 Keep the backup private. If the review branch name already exists, choose another unused name. If the destination already includes the deployment commit, no merge is needed. Otherwise, when merge-base prints a common ancestor, run
 
 ```bash
-git merge --no-ff --no-commit development/deploy/render-supabase
+git merge --no-ff --no-commit development/feature/browser-demo
 ```
 
 If there is no common ancestor, first confirm both projects are the same app. For independently initialized copies only, use this alternative on the review branch
 
 ```bash
-git merge --no-ff --no-commit --allow-unrelated-histories development/deploy/render-supabase
+git merge --no-ff --no-commit --allow-unrelated-histories development/feature/browser-demo
 ```
 
 Review both sides of every conflict, including deployment settings. Preserve destination-specific work. Stage only reviewed files with git add followed by their paths. To cancel an in-progress merge run git merge --abort. Never use a blanket overwrite or force push. If an existing vercel.json conflicts with vercel.ts, reconcile the existing rules into one configuration before proceeding. Check for secrets and private data in both histories. If Git reports unrelated project content, stop.
@@ -53,7 +55,7 @@ git commit -m "Integrate Cosmo authentication and persistent hosting"
 git push -u origin HEAD
 ```
 
-Use Node 24, FFmpeg, ffprobe and Chromium with H.264 support. Set CHROMIUM to the browser executable if needed. Open a GitHub pull request from the new review branch into the verified production branch. Review Files changed. Keep it open until the backend and API_ORIGIN are configured. Never push directly to the production branch. An automatic Vercel preview may fail before API_ORIGIN is set. Use separate test data for untrusted preview branches.
+Use Node 24, FFmpeg, ffprobe and Chromium with H.264 support. Set CHROMIUM to the browser executable if needed. Open a GitHub pull request from the new review branch into the verified production branch. Review Files changed. Verify the preview before merging. Never push directly to the production branch. A preview without API_ORIGIN runs in demo-only mode. Use separate test data for untrusted preview branches.
 
 ## 2. Configure Supabase
 

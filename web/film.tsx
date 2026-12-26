@@ -1,3 +1,4 @@
+import { demo, media } from "./demo";
 import { useState, useRef, useEffect, type RefObject } from "react";
 import {
   Upload,
@@ -110,7 +111,7 @@ export function Player({
           playsInline
           controls
           controlsList="nofullscreen"
-          src={"/api/video/" + v.id}
+          src={demo ? media.get(v.id) : "/api/video/" + v.id}
         />
         <Overlay marks={marks} time={time} />
         {draw && (

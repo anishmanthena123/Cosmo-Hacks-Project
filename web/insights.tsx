@@ -1,3 +1,4 @@
+import { demo } from "./demo";
 import { useState } from "react";
 import { useApp, Select, Field, Evidence, Remove } from "./core";
 import { Study, stats, rate } from "./study";
@@ -94,6 +95,11 @@ export function Scout({ players = false }: { players?: boolean }) {
           list={[
             ...new Set([
               p.opponent,
+              ...(demo
+                ? data.items.flatMap((i) =>
+                    i.kind === "player" ? [i.team] : [],
+                  )
+                : []),
               ...data.videos.filter((v) => !v.own).map((v) => v.team),
             ]),
           ]}
@@ -178,6 +184,22 @@ export function Scout({ players = false }: { players?: boolean }) {
             : "Review post position and help rotations."}
         </article>
       )}
+      {demo &&
+        data.items
+          .filter((i) => i.kind === "card")
+          .filter(
+            (i) =>
+              i.team === team &&
+              (!players || !who || who.position === i.position),
+          )
+          .map((i) => (
+            <article key={i.id}>
+              <h3>
+                {i.position} · {i.question}
+              </h3>
+              {i.answer}
+            </article>
+          ))}
       <Report list={list} />
       {players && number && number !== "Choose jersey" && (
         <Study key={team + number} player={number} initialTeam={team} />
@@ -418,7 +440,11 @@ export function Coach() {
   return (
     <section className="panel">
       <h3>
-        {data.ai ? "Ask about your film" : "Search film notes · AI offline"}
+        {demo
+          ? "Sample coach · Search drives, corners or transition"
+          : data.ai
+            ? "Ask about your film"
+            : "Search film notes · AI offline"}
       </h3>
       <form
         className="row"
@@ -437,7 +463,7 @@ export function Coach() {
       >
         <input
           name="question"
-          placeholder="Show every pick-and-roll"
+          placeholder={demo ? "Show the drive" : "Show every pick-and-roll"}
           required
         />
         <button disabled={busy} className="primary">
