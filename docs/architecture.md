@@ -1,5 +1,9 @@
 # Technical notes
 
+## Hosting modes
+
+The default SQLite deployment uses the local files described below. [Deployment instructions](deployment.md) cover the hosted alternative. In hosted mode the schema in migrations/supabase.sql stores the same IDs, JSON documents, password digests and owner relationships in a private PostgreSQL schema. Application authorization stays in Express. The service_role storage credential is server-only. The API stores original files before queueing, stores playback derivatives before marking them available, and restores inputs for interrupted jobs. It streams authorized byte ranges from private storage using storage.ts. Only one service instance should process this queue. Never use an ephemeral Render disk as the source of truth.
+
 ## Storage and access
 
 The application runs as one Node process. migrations/001.sql uses idempotent SQLite DDL with WAL and foreign keys. users stores unique normalized emails, random UUIDs, salted scrypt digests and a validated profile document. sessions holds random seven-day tokens referenced by HttpOnly SameSite=Strict cookies. Keep the database and media directory private. Mutations require X-Cosmo and the API does not enable cross-origin requests.

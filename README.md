@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. Choose **Create account**. No seed users or demo plays are included. A writable local disk is required. The server creates .data and applies migrations/001.sql and migrations/002.sql at startup. There is no separate migration command. Back up the entire data directory with the server stopped before upgrading.
+For local SQLite development leave hosted database and Supabase variables unset. Open http://localhost:3000. Choose **Create account**. No seed users or demo plays are included. A writable local disk is required. The server creates .data and applies migrations/001.sql and migrations/002.sql at startup. There is no separate migration command. Back up the entire data directory with the server stopped before upgrading.
 
 | Command | Purpose |
 | --- | --- |
@@ -26,7 +26,7 @@ The browser test defaults to /usr/bin/chromium. Set CHROMIUM to another compatib
 
 ## Accounts and deployment
 
-Sign up with email and password. Athlete fields are optional in Profile Settings. Forgot password uses single-use email codes. See [Vercel routing, backend persistence and mail configuration](docs/deployment.md) before deploying. A static dist upload alone cannot serve the API.
+Sign up with email and password. Athlete fields are optional in Profile Settings. Forgot password uses single-use email codes. See [GitHub synchronization, Render Free, Supabase and Vercel instructions](docs/deployment.md) before deploying. A static dist upload alone cannot serve the API.
 
 ## Configuration
 
@@ -58,7 +58,7 @@ Without a provider, uploads show **Manual review** and Coach searches saved note
 
 ## Architecture and scope
 
-React and TypeScript run in the browser. Express serves a same-origin API, SQLite stores structured records and local files hold video. This single-host architecture keeps free development independent of hosted services and supports byte-range playback and local FFmpeg workers. Supabase setup, keys and cloud buckets are unnecessary. See [technical notes](docs/architecture.md) for ownership, storage, AI boundaries, annotations and scoring.
+React and TypeScript run in the browser. Express serves a same-origin API, SQLite stores structured records and local files hold video. This single-host architecture keeps free development independent of hosted services and supports byte-range playback and local FFmpeg workers. Hosted API mode uses a PostgreSQL session pool and private Supabase Storage instead. Render runs npm run start:api from the Docker image. No secrets belong in the frontend. See [technical notes](docs/architecture.md) for ownership, storage, AI boundaries, annotations and scoring.
 
 This is a single-server hackathon application. Use a trusted private machine. The server listens on all interfaces. Restrict access at the network boundary. Before using real student data in production, add consent and retention workflows, HTTPS, isolated media workers, operational quotas, backups and a security review. No public deployment is included.
 

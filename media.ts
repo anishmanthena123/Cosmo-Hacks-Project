@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { readFile, readdir, mkdtemp, rm, rename } from "node:fs/promises";
 import { resolve } from "node:path";
-import { DatabaseSync } from "node:sqlite";
+import type { Database } from "./database.ts";
 import { z } from "zod";
 import { play, validate, type Play } from "./shared.ts";
 const run = promisify(execFile);
@@ -80,9 +80,9 @@ export async function prepare(id: string) {
       "-pix_fmt",
       "yuv420p",
       "-threads",
-      "3",
+      process.env.RENDER ? "1" : "3",
       "-preset",
-      "veryfast",
+      process.env.RENDER ? "ultrafast" : "veryfast",
       "-c:v",
       "libx264",
       "-c:a",
@@ -102,14 +102,14 @@ export async function prepare(id: string) {
   };
 }
 export async function analyze(
-  db: DatabaseSync,
+  db: Database,
   id: string,
   owner: string,
   duration: number,
   context: string,
 ) {
   for (let start = 0; start < duration; start += 12) {
-    if (!db.prepare("SELECT id FROM videos WHERE id=?").get(id)) return;
+    if (!(await db.prepare("SELECT id FROM videos WHERE id=?").get(id))) return;
     const end = Math.min(start + 12, duration),
       dir = await mkdtemp(root + "/frames-");
     try {
@@ -140,10 +140,11 @@ export async function analyze(
           .object({ events: z.array(play) })
           .parse(result)
           .events.map((p) => validate(p, start, end));
-        const known = db
-          .prepare("SELECT body FROM items WHERE video=? AND kind='event'")
-          .all(id)
-          .map((r) => JSON.parse(String(r.body)) as Play);
+        const known = (
+          await db
+            .prepare("SELECT body FROM items WHERE video=? AND kind='event'")
+            .all(id)
+        ).map((r) => JSON.parse(String(r.body)) as Play);
         for (const p of events) {
           if (
             known.some(
@@ -155,18 +156,21 @@ export async function analyze(
           )
             continue;
           known.push(p);
-          db.prepare("INSERT INTO items VALUES(?,?,?,'event',?)").run(
-            crypto.randomUUID(),
-            owner,
-            id,
-            JSON.stringify({ ...p, source: "AI" }),
-          );
+          await db
+            .prepare(
+              "INSERT INTO items(id,owner,video,kind,body) VALUES(?,?,?,'event',?)",
+            )
+            .run(
+              crypto.randomUUID(),
+              owner,
+              id,
+              JSON.stringify({ ...p, source: "AI" }),
+            );
         }
       }
-      db.prepare("UPDATE videos SET progress=? WHERE id=?").run(
-        Math.round((100 * end) / duration),
-        id,
-      );
+      await db
+        .prepare("UPDATE videos SET progress=? WHERE id=?")
+        .run(Math.round((100 * end) / duration), id);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

@@ -3,6 +3,11 @@ import { mock } from "node:test";
 import nodemailer from "nodemailer";
 import { writeFileSync } from "node:fs";
 Object.assign(process.env, {
+  RENDER: "",
+  DATABASE_URL: "",
+  SUPABASE_URL: "",
+  SUPABASE_SERVICE_ROLE_KEY: "",
+  RESEND_API_KEY: "",
   DATA_DIR: ".data-mail-test",
   PORT: "3148",
   AI_MODEL: "",
