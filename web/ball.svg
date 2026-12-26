@@ -1,0 +1,14 @@
+<svg viewBox="0 0 760 640" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<radialGradient id="light" cx=".29" cy=".15" r=".86"><stop stop-color="#9cdfff"/><stop offset=".26" stop-color="#3381ff"/><stop offset=".6" stop-color="#124edd"/><stop offset=".86" stop-color="#092471"/><stop offset="1" stop-color="#060d27"/></radialGradient>
+<pattern id="pebble" width="6" height="5" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="2" fill="#001537" opacity=".5"/><path d="M1 1h2" stroke="#fff" opacity=".4"/></pattern>
+<clipPath id="edge"><circle r="217"/></clipPath>
+<path id="seams" d="M-240 0Q-30 -99 240 0M0 -220Q138 0 0 220M-169 -170C-58 -109 -92 83 -202 121M128 -187C67 -103 101 62 202 102"/>
+</defs>
+<g transform="translate(380 316) rotate(-27)">
+<g stroke="#5d9eff" fill="none"><circle r="278" opacity=".3"/><circle r="252" stroke-dasharray="1 10" stroke-width="7"/><ellipse rx="364" ry="105" opacity=".5"/><path d="M-380 0H380M0 -308V308" stroke-dasharray="4 9" opacity=".4"/></g>
+<circle r="217" fill="url(#light)"/><g clip-path="url(#edge)"><circle r="217" fill="url(#pebble)"/><g stroke-width="10" fill="none"><use href="#seams" stroke="#88d8ff" opacity=".55" y="3"/><use href="#seams" stroke="#031134"/></g></g>
+<path d="M-364 0a364 105 0 0 0 728 0" fill="none" stroke="#91ceff" stroke-width="1.4"/><circle cx="276" cy="68" r="6" fill="white"/><circle cx="-278" r="5" fill="#488aff"/>
+</g>
+<path d="M113 152v-32h32m470 0h32v32M113 480v32h32m470 0h32v-32" fill="none" stroke="#91bcff" stroke-width="2"/>
+</svg>

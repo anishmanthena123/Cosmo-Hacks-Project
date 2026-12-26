@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.data*/
+.env*
+!.env.example
+test-results/
+playwright-report/
+*.sqlite*
+*.mp4
+*.mov
+*.webm
