@@ -42,7 +42,7 @@ const pages = [
   "Game Plans",
   "Game Day Mode",
   "Performance Analytics",
-  "Settings",
+  "Profile Settings",
 ];
 const icons = [
   LayoutDashboard,
@@ -58,7 +58,7 @@ const icons = [
 ];
 function App() {
   const [data, D] = useState<Data | null>(),
-    [page, G] = useState(0),
+    [page, G] = useState(location.pathname === "/settings" ? 9 : 0),
     [menu, M] = useState(false),
     [err, E] = useState(""),
     [film, V] = useState(""),
@@ -69,10 +69,20 @@ function App() {
     const n = ++seq.current;
     try {
       const d = await api("data");
-      if (n === seq.current) D(d);
+      if (n === seq.current) {
+        D(d);
+        E("");
+        if (location.pathname === "/")
+          history.replaceState(null, "", "/dashboard");
+      }
     } catch (e) {
       if (n === seq.current) {
-        if ((e as Error).message !== "Unauthorized") E(String(e));
+        E((e as Error).message === "Unauthorized" ? "" : (e as Error).message);
+        history.replaceState(null, "", "/");
+        G(0);
+        M(false);
+        V("");
+        F(undefined);
         D(null);
       }
     }
@@ -91,9 +101,25 @@ function App() {
     }
   }, [data]);
   if (data === undefined) return <center>Loading your film library…</center>;
-  if (!data) return <Auth reload={reload} />;
+  if (!data)
+    return (
+      <Auth
+        initialError={err}
+        reload={async () => {
+          G(0);
+          await reload();
+          if (location.pathname === "/")
+            throw Error("Session unavailable. Allow cookies and try again.");
+        }}
+      />
+    );
   function go(s: string) {
     G(pages.indexOf(s));
+    history.replaceState(
+      null,
+      "",
+      s === "Profile Settings" ? "/settings" : "/dashboard",
+    );
     M(false);
     window.scrollTo(0, 0);
   }
@@ -160,9 +186,10 @@ function App() {
             <Menu />
           </button>
           <span>Basketball &nbsp; / &nbsp; {pages[page]}</span>
-          <button onClick={() => go("Settings")}>
-            <b>{p.name[0]}</b>
-            {p.name} · #{p.jersey}
+          <button onClick={() => go("Profile Settings")}>
+            <b>{p.name[0] || "C"}</b>
+            {p.name || "My profile"}
+            {p.jersey && " · #" + p.jersey}
           </button>
         </header>
         {err && (
@@ -172,10 +199,15 @@ function App() {
         )}
         <div className="content">
           <div className="eyebrow">
-            {p.team} &nbsp; / &nbsp; {p.position}
+            {[p.team, p.position].filter(Boolean).join(" / ") ||
+              "Athlete workspace"}
           </div>
           <h2>
-            {page === 0 ? "Welcome back, " + p.name.split(" ")[0] : pages[page]}
+            {page === 0
+              ? p.name
+                ? "Welcome back, " + p.name.split(" ")[0]
+                : "Your dashboard"
+              : pages[page]}
           </h2>
           {page === 0 && <Dashboard select={select} />}
           {page === 1 && (
@@ -204,7 +236,7 @@ function App() {
           {page === 6 && <Plan />}
           {page === 7 && (
             <>
-              <Study day />
+              {p.opponent && <Study day />}
               <Plan />
             </>
           )}
@@ -269,7 +301,7 @@ function Dashboard({ select }: { select: (id: string) => void }) {
           <div className="eyebrow">
             NEXT MATCHUP &nbsp; / &nbsp; {p.date || "DATE TBD"}
           </div>
-          <h2>vs {p.opponent}</h2>
+          <h2>{p.opponent ? "vs " + p.opponent : "Prepare for game day"}</h2>
           <button className="primary" onClick={() => go("Game Day Mode")}>
             <Timer />
             Game Day Mode
@@ -304,7 +336,8 @@ function Dashboard({ select }: { select: (id: string) => void }) {
           <Evidence list={(missed.length ? missed : recommended).slice(0, 3)} />
           {!recommended.length && (
             <p>
-              Tag footage against {p.opponent} to build a personalized deck.
+              Tag footage against {p.opponent || "an opponent"} to build a
+              personalized deck.
             </p>
           )}
           <button onClick={() => go("Study Center")}>
@@ -340,6 +373,10 @@ function Preferences() {
         D(await save("profile", p));
       }}
     >
+      <p>
+        All profile fields are optional. Basketball tools are available with or
+        without a profile.
+      </p>
       <ProfileFields p={p} set={P} />
       <label>
         Coach instructions

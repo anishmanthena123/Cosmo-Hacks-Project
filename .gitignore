@@ -9,3 +9,5 @@ playwright-report/
 *.mp4
 *.mov
 *.webm
+
+.vercel/

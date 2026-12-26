@@ -17,7 +17,13 @@ test("private film to scout, card and timed quiz", async ({
   await click("Create account");
   await fill("Email address", email);
   await fill("Password", password);
-  await click("Continue");
+  await click("Create account");
+  await expect(page.getByText("Your dashboard")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Your dashboard")).toBeVisible();
+  await click("Profile Settings");
+  await click("Save profile");
+  await expect(button("Saved")).toBeVisible();
   for (const [k, v] of Object.entries({
     "Full name": "Alex Reed",
     "Your team": "Hawks",
@@ -25,7 +31,9 @@ test("private film to scout, card and timed quiz", async ({
     "Next opponent": "Lions",
   }))
     await fill(k, v);
-  await click("Enter dashboard");
+  await click("Save profile");
+  await expect(button("Saved")).toBeVisible();
+  await click("Dashboard");
   await expect(page.getByText("Welcome back, Alex")).toBeVisible();
   await page.screenshot({ path: ".data-test/home.png" });
   await click("Film Room");
@@ -120,7 +128,7 @@ test("private film to scout, card and timed quiz", async ({
   expect(
     (
       await other.request.post("/api/auth", {
-        data: { email: "two" + email, password, setup: data.profile },
+        data: { email: "two" + email, password, action: "register" },
       })
     ).ok(),
   ).toBeTruthy();
@@ -141,4 +149,55 @@ test("private film to scout, card and timed quiz", async ({
     ).ok(),
   ).toBeTruthy();
   await other.close();
+});
+
+test("mobile registration, profile later, logout and returning login", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const email = crypto.randomUUID() + "@example.org",
+    password = crypto.randomUUID();
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await page.goto("/dashboard");
+  await click("Create account");
+  await expect(page.locator("input")).toHaveCount(2);
+  await page.getByLabel("Email address").fill(email);
+  const pw = page.getByLabel("Password", { exact: true });
+  await pw.fill(password);
+  await click("Show password");
+  await expect(pw).toHaveAttribute("type", "text");
+  await click("Hide password");
+  await expect(pw).toHaveAttribute("type", "password");
+  await click("Create account");
+  await expect(page.getByText("Your dashboard")).toBeVisible();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await click("Navigation");
+  await page.locator("aside").getByText("Scouting Reports").click();
+  await page.getByLabel("Opponent name").fill("Falcons");
+  await click("Set upcoming opponent");
+  await expect(page.getByLabel("Opponent", { exact: true })).toHaveValue(
+    "Falcons",
+  );
+  await click("Navigation");
+  await click("Sign out");
+  await expect(page.getByText("Welcome back")).toBeVisible();
+  expect((await page.request.get("/api/data")).status()).toBe(401);
+  await page.getByLabel("Email address").fill(email);
+  await pw.fill(password + "x");
+  await click("Sign in");
+  await expect(page.getByRole("alert")).toContainText("Incorrect");
+  await pw.fill(password);
+  await click("Sign in");
+  await expect(page.getByText("vs Falcons")).toBeVisible();
+  await page.goto("/settings");
+  await expect(page.getByLabel("Next opponent")).toHaveValue("Falcons");
+  await page.getByLabel("Next opponent").clear();
+  await click("Save profile");
+  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Next opponent")).toHaveValue("");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(375);
 });

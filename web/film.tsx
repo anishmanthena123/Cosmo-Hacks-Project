@@ -199,6 +199,7 @@ export function UploadFilm({ select }: { select: (s: string) => void }) {
         <input
           required
           aria-label="Team"
+          placeholder={own === "Opponent" ? "Opponent name" : "Team name"}
           name="team"
           value={team}
           onChange={(e) => S(e.target.value)}

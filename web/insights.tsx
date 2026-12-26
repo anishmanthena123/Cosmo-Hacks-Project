@@ -38,6 +38,35 @@ export function Report({ list }: { list: Clip[] }) {
     </section>
   );
 }
+export function OpponentForm({ onSet }: { onSet?: (name: string) => void }) {
+  const { data, save } = useApp();
+  return (
+    <form
+      className="row"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const opponent = String(new FormData(form).get("opponent")).trim();
+        if (
+          opponent &&
+          (await save("profile", { ...data.profile, opponent, assignment: "" }))
+        ) {
+          onSet?.(opponent);
+          form.reset();
+        }
+      }}
+    >
+      <input
+        required
+        name="opponent"
+        maxLength={100}
+        placeholder="Opponent name"
+        aria-label="Opponent name"
+      />
+      <button>Set upcoming opponent</button>
+    </form>
+  );
+}
 export function Scout({ players = false }: { players?: boolean }) {
   const { data, clips, save } = useApp(),
     p = data.profile,
@@ -53,6 +82,12 @@ export function Scout({ players = false }: { players?: boolean }) {
     list = players ? film.filter((c) => c.player && c.player === number) : film;
   return (
     <>
+      <OpponentForm
+        onSet={(s) => {
+          T(s);
+          N("");
+        }}
+      />
       <div className="row">
         <Select
           title="Opponent"
@@ -83,7 +118,7 @@ export function Scout({ players = false }: { players?: boolean }) {
           />
         )}
       </div>
-      {players && (
+      {players && team && (
         <form
           className="panel"
           key={team + number}
@@ -222,15 +257,18 @@ export function Plan() {
     p = data.profile;
   const self = clips.filter(
     (c) =>
+      !!p.jersey &&
       c.player === p.jersey &&
       data.videos.some((v) => v.id === c.video && v.own),
   );
   return (
     <section className="panel">
       <div className="eyebrow">
-        {p.position} · vs {p.opponent}{" "}
+        {p.position && p.position + " · "}
+        {p.opponent ? "vs " + p.opponent : "Choose your matchup"}{" "}
         {p.assignment && "· Guard #" + p.assignment}
       </div>
+      {!p.opponent && <OpponentForm />}
       <h3>Team instructions first</h3>
       <p>{p.instructions || "Add coach instructions in Settings."}</p>
       <h3>Study objective</h3>
@@ -238,9 +276,11 @@ export function Plan() {
         {missed.length
           ? "Retry " + missed.length + " missed reads in Study Center. "
           : ""}
-        {p.position.includes("guard")
-          ? "Read pressure and identify the outlet."
-          : "Check help positioning and rebounding responsibility."}
+        {!p.position
+          ? "Study your assignment and identify the next pass."
+          : p.position.toLowerCase().includes("guard")
+            ? "Read pressure and identify the outlet."
+            : "Check help positioning and rebounding responsibility."}
       </p>
       {!recommended.length && <p>Tag opponent footage to tailor the plan.</p>}
       {["Offense", "Defense"].map((side) => (

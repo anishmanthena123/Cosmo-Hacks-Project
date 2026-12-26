@@ -2,16 +2,20 @@ import { z } from "zod";
 const str = z.string().trim().min(1).max(500),
   unit = z.number().min(0).max(1),
   time = z.number().nonnegative();
+const optionalText = z.string().trim().max(500).default("");
 export const profile = z.object({
-  name: str,
-  team: str,
-  position: str,
-  jersey: z.string().regex(/^\d{1,2}$/),
-  sport: z.literal("Basketball"),
-  opponent: str,
-  date: z.string(),
-  assignment: z.string(),
-  instructions: z.string().max(2000),
+  name: optionalText,
+  team: optionalText,
+  position: optionalText,
+  opponent: optionalText,
+  jersey: z
+    .string()
+    .regex(/^\d{0,2}$/, "Use one or two digits.")
+    .default(""),
+  sport: optionalText,
+  date: z.union([z.literal(""), z.iso.date()]).default(""),
+  assignment: z.string().default(""),
+  instructions: z.string().max(2000).default(""),
 });
 export const shapes = [
   "Highlight",

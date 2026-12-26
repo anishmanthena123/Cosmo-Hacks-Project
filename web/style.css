@@ -613,3 +613,34 @@ video {
     margin-bottom: 9px;
   }
 }
+.password {
+  position: relative;
+}
+.entry .password label {
+  margin-bottom: 7px;
+}
+.entry .password input {
+  padding-right: 50px;
+}
+.password button {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  border: 0;
+  background: transparent;
+  color: #adbcd5;
+  padding: 13px;
+}
+.entry .forgot {
+  display: block;
+  margin: 8px 0 0 auto;
+  font-size: 13px;
+}
+.entry [role="alert"] {
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.entry button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}

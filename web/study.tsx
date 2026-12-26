@@ -151,7 +151,7 @@ export function Study({
             list={[
               ...new Set([
                 "All teams",
-                p.opponent,
+                ...(p.opponent ? [p.opponent] : []),
                 ...videos.map((v) => v.team),
                 ...items.flatMap((i) => (i.kind === "card" ? [i.team] : [])),
               ]),
@@ -167,7 +167,7 @@ export function Study({
             list={[
               ...new Set([
                 "All positions",
-                p.position,
+                ...(p.position ? [p.position] : []),
                 ...items.flatMap((i) =>
                   i.kind === "card" ? [i.position] : [],
                 ),
@@ -329,13 +329,17 @@ function Exercise({
       if (step === 2 && !q) void video.current.play().catch(() => {});
     }
   }, [clip?.id, step === 2 && !videoCard && !q]);
+  // Resume after the updated answer state reaches the player's frame callback.
+  useEffect(() => {
+    if (step === 2 && quiz) void video.current?.play().catch(() => {});
+  }, [step, quiz]);
   function tick(t: number) {
     const el = video.current;
     if (!el || !clip) return;
     if (q && step < 2 && t >= q.pause) {
       el.pause();
       if (Math.abs(t - q.pause) > 0.03) el.currentTime = q.pause;
-      S(1);
+      if (step === 0) S(1);
     } else if (t >= clip.end && !el.paused) el.pause();
   }
   return (
@@ -384,7 +388,6 @@ function Exercise({
                     if (await record(i)) {
                       C(i);
                       S(2);
-                      void video.current!.play().catch(() => {});
                     }
                     B(false);
                   }}

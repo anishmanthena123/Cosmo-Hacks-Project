@@ -1,5 +1,13 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { Orbit, ArrowRight, ChevronRight, Play, Trash2 } from "lucide-react";
+import {
+  Eye,
+  EyeOff,
+  Orbit,
+  ArrowRight,
+  ChevronRight,
+  Play,
+  Trash2,
+} from "lucide-react";
 import type { Data, Clip, Profile } from "../shared";
 export async function api(path: string, body?: unknown) {
   const form = body instanceof FormData;
@@ -15,7 +23,22 @@ export async function api(path: string, body?: unknown) {
         ? JSON.stringify(body)
         : undefined,
   });
-  if (!res.ok) throw Error(await res.text());
+  if (
+    res.status === 404 ||
+    (res.ok && !res.headers.get("content-type")?.includes("application/json"))
+  )
+    throw Error(
+      "The application API is unavailable. Check the deployment’s API routing.",
+    );
+  if (res.status === 401 && path === "data") throw Error("Unauthorized");
+  if (!res.ok) {
+    const msg = await res.text();
+    throw Error(
+      msg.trimStart().startsWith("<")
+        ? "The server could not process your request. Please try again."
+        : msg.slice(0, 250) || "Request failed. Please try again.",
+    );
+  }
   return res.json();
 }
 export const context = createContext<{
@@ -68,7 +91,7 @@ export function Select({
       onChange={(e) => onChange(e.target.value)}
     >
       {list.map((x) => (
-        <option key={x}>{x}</option>
+        <option key={x}>{x || "Select…"}</option>
       ))}
     </select>
   );
@@ -128,29 +151,31 @@ export function ProfileFields({
         date: "Game date",
       }).map(([k, title]) => {
         const key = k as keyof Profile,
-          change = (v: string) => set({ ...p, [key]: v });
+          change = (v: string) =>
+            set({
+              ...p,
+              [key]: v,
+              ...(key === "opponent" ? { assignment: "" } : {}),
+            });
         return (
           <Field key={key} title={title}>
-            {key === "position" || key === "sport" ? (
+            {key === "position" ? (
               <Select
                 title={title}
                 value={p[key]}
-                list={
-                  key === "sport"
-                    ? ["Basketball"]
-                    : [
-                        "Point guard",
-                        "Shooting guard",
-                        "Small forward",
-                        "Power forward",
-                        "Center",
-                      ]
-                }
+                list={[
+                  "",
+                  "Point guard",
+                  "Shooting guard",
+                  "Small forward",
+                  "Power forward",
+                  "Center",
+                ]}
                 onChange={change}
               />
             ) : (
               <input
-                required={key !== "date"}
+                maxLength={500}
                 type={key === "date" ? "date" : "text"}
                 pattern={key === "jersey" ? "[0-9]{1,2}" : undefined}
                 value={p[key]}
@@ -163,20 +188,78 @@ export function ProfileFields({
     </div>
   );
 }
-export function Auth({ reload }: { reload: () => void }) {
-  const [mode, M] = useState(0),
-    [err, E] = useState(""),
-    [p, P] = useState<Profile>({
-      name: "",
-      team: "",
-      jersey: "",
-      opponent: "",
-      sport: "Basketball",
-      position: "Point guard",
-      date: "",
-      instructions: "",
-      assignment: "",
-    });
+type Mode = "login" | "register" | "verify" | "forgot" | "reset";
+const headings = {
+  login: "Welcome back",
+  register: "Create account",
+  forgot: "Forgot password?",
+  reset: "Reset password",
+  verify: "Verify your email",
+};
+export function Auth({
+  reload,
+  initialError,
+}: {
+  reload: () => Promise<void>;
+  initialError: string;
+}) {
+  const [mode, setMode] = useState<Mode>("login"),
+    [err, setError] = useState(""),
+    [message, notify] = useState(""),
+    [busy, setBusy] = useState(false),
+    [show, toggle] = useState(false);
+  const [email, setEmail] = useState(""),
+    [password, setPassword] = useState(""),
+    [code, setCode] = useState("");
+  function change(next: Mode, info = "") {
+    setMode(next);
+    setError("");
+    notify(info);
+    toggle(false);
+    setCode("");
+    if (next !== "verify") setPassword("");
+  }
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    notify("");
+    try {
+      if (mode === "forgot") {
+        await api("forgot", { email });
+        change(
+          "reset",
+          "If an account exists, a code will arrive by email. It expires in 15 minutes.",
+        );
+      } else if (mode === "reset") {
+        await api("reset", { email, password, code });
+        change("login", "Password updated. Sign in with your new password.");
+      } else {
+        const result = await api("auth", {
+          action: mode === "login" ? "login" : "register",
+          email,
+          password,
+          code: mode === "verify" ? code : undefined,
+        });
+        if (result.verify)
+          change(
+            "verify",
+            "Check your inbox for a 16-character code. If you already have an account, sign in.",
+          );
+        else await reload();
+      }
+    } catch (e) {
+      setError(
+        e instanceof TypeError
+          ? "Unable to reach the server. Check your connection."
+          : (e as Error).message,
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  const needsCode = mode === "verify" || mode === "reset";
   return (
     <main className="auth">
       <section className="poster">
@@ -201,79 +284,122 @@ export function Auth({ reload }: { reload: () => void }) {
       </section>
       <section className="entry">
         <Brand />
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            E("");
-            if (mode === 1) {
-              M(2);
-              return;
-            }
-            try {
-              await api("auth", {
-                ...Object.fromEntries(new FormData(e.currentTarget)),
-                setup: mode === 2 ? p : undefined,
-              });
-              reload();
-            } catch (e) {
-              E((e as Error).message);
-            }
-          }}
-        >
+        <form onSubmit={submit} aria-busy={busy}>
           <div className="eyebrow">ATHLETE PORTAL</div>
-          <h2>{["Welcome back", "Create account", "Athlete profile"][mode]}</h2>
-          <p>
-            {
-              [
-                "Sign in to continue your film study.",
-                "Set up your personal film room.",
-                "Personalize your basketball preparation.",
-              ][mode]
-            }
+          <h2>{headings[mode]}</h2>
+          <p role="status">
+            {message ||
+              {
+                login: "Sign in to continue your film study.",
+                register: "Start your personal film room.",
+                forgot: "Enter your email to request a reset code.",
+                reset: "Enter your reset code and new password.",
+                verify: "Enter the code from your email.",
+              }[mode]}
           </p>
-          <div hidden={mode === 2}>
-            <Field title="Email address">
+          <Field title="Email address">
+            <input
+              autoComplete="email"
+              type="email"
+              name="email"
+              required
+              maxLength={254}
+              placeholder="you@team.com"
+              readOnly={needsCode}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </Field>
+          {needsCode && (
+            <Field title="Email code">
               <input
-                name="email"
-                type="email"
-                autoComplete="email"
-                placeholder="you@team.com"
+                name="code"
                 required
+                autoComplete="one-time-code"
+                maxLength={16}
+                minLength={16}
+                value={code}
+                onChange={(e) => setCode(e.target.value.trim())}
               />
             </Field>
-            <Field title="Password">
+          )}
+          {mode !== "forgot" && mode !== "verify" && (
+            <div className="password">
+              <label htmlFor="password">
+                {mode === "reset" ? "New password" : "Password"}
+              </label>
               <input
-                type="password"
+                id="password"
                 name="password"
-                autoComplete={mode ? "new-password" : "current-password"}
-                minLength={8}
+                type={show ? "text" : "password"}
+                autoComplete={
+                  mode === "login" ? "current-password" : "new-password"
+                }
                 required
+                minLength={8}
+                maxLength={200}
                 placeholder="At least 8 characters"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
               />
-            </Field>
-          </div>
-          {mode === 2 && <ProfileFields p={p} set={P} />}
-          {err && <p role="alert">{err}</p>}
-          <button className="primary">
-            {["Sign in", "Continue", "Enter dashboard"][mode]}
+              <button
+                type="button"
+                aria-label={show ? "Hide password" : "Show password"}
+                onClick={() => toggle(!show)}
+              >
+                {show ? <EyeOff /> : <Eye />}
+              </button>
+            </div>
+          )}
+          {mode === "login" && (
+            <button
+              type="button"
+              disabled={busy}
+              className="link forgot"
+              onClick={() => change("forgot")}
+            >
+              Forgot password?
+            </button>
+          )}
+          {(err || initialError) && <p role="alert">{err || initialError}</p>}
+          <button className="primary" disabled={busy}>
+            {busy
+              ? "Please wait…"
+              : {
+                  login: "Sign in",
+                  register: "Create account",
+                  verify: "Verify email",
+                  forgot: "Send reset code",
+                  reset: "Update password",
+                }[mode]}
             <ArrowRight />
           </button>
           <center>
-            {mode === 2
-              ? ""
-              : mode
+            {mode === "login"
+              ? "New to Cosmo IQ?"
+              : mode === "register"
                 ? "Already have an account?"
-                : "New to Cosmo IQ?"}{" "}
+                : ""}{" "}
             <button
               type="button"
+              disabled={busy}
               className="link"
-              onClick={() => {
-                M(mode === 2 ? 1 : mode ? 0 : 1);
-                E("");
-              }}
+              onClick={() => change(mode === "login" ? "register" : "login")}
             >
-              {mode === 2 ? "Back" : mode ? "Sign in" : "Create account"}
+              {mode === "login" ? "Create account" : "Sign in"}
             </button>
+            {needsCode && (
+              <button
+                type="button"
+                className="link"
+                disabled={busy}
+                onClick={() =>
+                  change(mode === "verify" ? "register" : "forgot")
+                }
+              >
+                Request another code
+              </button>
+            )}
           </center>
         </form>
       </section>

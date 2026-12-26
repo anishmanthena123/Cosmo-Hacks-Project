@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. Choose **Create account**. No seed users or demo plays are included. A writable local disk is required. The server creates .data and applies migrations/001.sql at startup. There is no separate migration command. Back up the entire data directory with the server stopped before upgrading.
+Open http://localhost:3000. Choose **Create account**. No seed users or demo plays are included. A writable local disk is required. The server creates .data and applies migrations/001.sql and migrations/002.sql at startup. There is no separate migration command. Back up the entire data directory with the server stopped before upgrading.
 
 | Command | Purpose |
 | --- | --- |
@@ -20,9 +20,13 @@ Open http://localhost:3000. Choose **Create account**. No seed users or demo pla
 | npm run lint | ESLint |
 | npm run build | Type check and produce dist |
 | npm start | Serve the production bundle and API after building |
-| npm test | Build, run Node tests and launch a separate production server on 3147 with Playwright |
+| npm test | Build, run Node tests and launch a separate production server on 3147 and a mail-isolated test server on 3148 with Playwright |
 
 The browser test defaults to /usr/bin/chromium. Set CHROMIUM to another compatible executable with H.264 playback if needed. Tests use ignored .data-test and test-results folders. The generated test patterns and provider fixture are confined to tests. They establish software behavior, not basketball accuracy.
+
+## Accounts and deployment
+
+Sign up with email and password. Athlete fields are optional in Profile Settings. Forgot password uses single-use email codes. See [Vercel routing, backend persistence and mail configuration](docs/deployment.md) before deploying. A static dist upload alone cannot serve the API.
 
 ## Configuration
 
@@ -43,7 +47,7 @@ Without a provider, uploads show **Manual review** and Coach searches saved note
 
 ## Demo walkthrough
 
-1. Register with your team, jersey, position and next opponent. Set coach instructions and game date in Settings.
+1. Register with email and password. Optionally add a team, jersey, position, next opponent, coach instructions and game date in Profile Settings.
 2. In Film Room drop a short, authorized recording. Choose Opponent or My team. Match the team spelling to the profile. Include a game identifier. Allow conversion to finish.
 3. With AI enabled, review the timeline as detections arrive. Click a marker or search for a play. Verify the team, jersey, confidence, explanation, time range and quiz against the video. Remove incorrect events or edit them. Empty results are possible.
 4. For manual review, pause before a play and choose **Tag play**. Enter absolute seconds, observation, tactical cue and optional verified jersey. Choose a shape and click **Draw at current frame**, then click the video. Arrows and moving highlights need two points. Add a quiz with distinct options, correct choice, explanation and a pause inside the play. Save it.
@@ -56,7 +60,7 @@ Without a provider, uploads show **Manual review** and Coach searches saved note
 
 React and TypeScript run in the browser. Express serves a same-origin API, SQLite stores structured records and local files hold video. This single-host architecture keeps free development independent of hosted services and supports byte-range playback and local FFmpeg workers. Supabase setup, keys and cloud buckets are unnecessary. See [technical notes](docs/architecture.md) for ownership, storage, AI boundaries, annotations and scoring.
 
-This is a single-server hackathon application. Use a trusted private machine. The server listens on all interfaces. Restrict access at the network boundary. Before using real student data in production, add consent and retention workflows, HTTPS, account recovery, isolated media workers, operational quotas, backups and a security review. No public deployment is included.
+This is a single-server hackathon application. Use a trusted private machine. The server listens on all interfaces. Restrict access at the network boundary. Before using real student data in production, add consent and retention workflows, HTTPS, isolated media workers, operational quotas, backups and a security review. No public deployment is included.
 
 ## Troubleshooting and limits
 

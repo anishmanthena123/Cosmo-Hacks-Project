@@ -9,15 +9,23 @@ export default defineConfig({
       executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
     },
   },
-  webServer: {
-    command: "npm start",
-    env: {
-      DATA_DIR: ".data-test",
-      PORT: "3147",
-      AI_URL: "",
-      AI_MODEL: "",
-      SECURE_COOKIE: "",
+  webServer: [
+    {
+      command: "npm start",
+      env: {
+        DATA_DIR: ".data-test",
+        PORT: "3147",
+        AI_URL: "",
+        AI_MODEL: "",
+        SECURE_COOKIE: "",
+        SMTP_HOST: "",
+        REQUIRE_EMAIL_VERIFICATION: "0",
+      },
+      url: "http://127.0.0.1:3147",
     },
-    url: "http://127.0.0.1:3147",
-  },
+    {
+      command: "node --import tsx tests/mail-server.ts --production",
+      url: "http://127.0.0.1:3148",
+    },
+  ],
 });
