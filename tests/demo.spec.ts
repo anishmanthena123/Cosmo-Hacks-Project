@@ -25,9 +25,11 @@ test("sample workspace stays local across navigation, playback and reload", asyn
     )
     .toBeGreaterThan(0.2);
   await click("Mark studied");
+  await click("Upload Film");
   await page.getByLabel("Local video").setInputFiles("web/drive.mp4");
+  await click("Open in Film Room");
   await expect(page.getByRole("heading", { name: /drive.mp4/ })).toBeVisible();
-  await click("Study Center");
+  await click("Flashcards");
   await click("Flip card");
   await click("Easy");
   await page.getByLabel("Study mode").selectOption("Video quizzes");
@@ -49,11 +51,16 @@ test("sample workspace stays local across navigation, playback and reload", asyn
     ),
   ).toEqual(["film", "card", "quiz"]);
   await click("Scouting Reports");
+  await page.locator(".report .evidence").first().click();
+  await click("← Return to Scouting Reports");
+  await expect(page.getByLabel("Opponent", { exact: true })).toHaveValue(
+    "Harbor Hawks",
+  );
   await page
     .getByLabel("Opponent", { exact: true })
     .selectOption("Summit Wolves");
   await expect(page.getByText(/punish a trap/)).toBeVisible();
-  await click("Player Profiles");
+  await click("Opponent Profiles");
   await click("AI Coach");
   await page.locator("[name=question]").fill("drive");
   await click("Ask coach");
@@ -63,9 +70,9 @@ test("sample workspace stays local across navigation, playback and reload", asyn
     "Game Day Mode",
     "3 min",
     "Performance Analytics",
-    "Profile Settings",
+    "Profile",
     "Save profile",
-    "Dashboard",
+    "Overview",
   ])
     await click(s);
   expect(requests).toEqual([]);
@@ -76,7 +83,7 @@ test("mobile demo", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 780 });
   await page.goto("/demo");
   await page.getByLabel("Navigation").click();
-  await page.locator("aside").getByText("Study Center").click();
+  await page.locator("aside").getByText("Flashcards").click();
   await page.getByText("Flip card").click();
   await page.getByText("Easy", { exact: true }).click();
   expect(

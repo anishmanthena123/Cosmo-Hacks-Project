@@ -58,6 +58,11 @@ export async function connect(root: string): Promise<Database> {
   const db = new DatabaseSync(root + "/film.sqlite");
   for (const file of ["001", "002"])
     db.exec(readFileSync("migrations/" + file + ".sql", "utf8"));
+  const columns = db.prepare("PRAGMA table_info(videos)").all();
+  if (!columns.some((c) => c.name === "provider"))
+    db.exec("ALTER TABLE videos ADD COLUMN provider TEXT");
+  if (!columns.some((c) => c.name === "uploaded"))
+    db.exec("ALTER TABLE videos ADD COLUMN uploaded INTEGER");
   return db;
 }
 export async function updatePassword(db: Database, id: string, digest: string) {

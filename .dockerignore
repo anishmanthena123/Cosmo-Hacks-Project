@@ -10,3 +10,7 @@
 !storage.ts
 !migrations/
 !migrations/*.sql
+
+!tsconfig.json
+!web/
+!web/**

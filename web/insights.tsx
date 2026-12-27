@@ -6,12 +6,30 @@ import type { Clip } from "../shared";
 export function Report({ list }: { list: Clip[] }) {
   const groups = Map.groupBy(list, (c) => c.type.trim().toLowerCase());
   return (
-    <section className="panel">
+    <section className="panel report">
       <h3>Scouting report · {list.length} plays</h3>
       <p>
         Counts reflect tagged plays only. Verify AI suggestions and team
         attribution against film.
       </p>
+      {list.length > 0 && (
+        <div className="counts">
+          {["Offense", "Defense", "Strength", "Weakness"].map((label) => (
+            <div key={label}>
+              <small>{label}</small>
+              <strong>
+                {
+                  list.filter(
+                    (c) =>
+                      c.phase.toLowerCase().includes(label.toLowerCase()) ||
+                      c.tag === label,
+                  ).length
+                }
+              </strong>
+            </div>
+          ))}
+        </div>
+      )}
       {[...groups.values()]
         .sort((a, b) => b.length - a.length)
         .map((group) => (
@@ -68,10 +86,16 @@ export function OpponentForm({ onSet }: { onSet?: (name: string) => void }) {
     </form>
   );
 }
-export function Scout({ players = false }: { players?: boolean }) {
+export function Scout({
+  players = false,
+  initial,
+}: {
+  initial?: string;
+  players?: boolean;
+}) {
   const { data, clips, save } = useApp(),
     p = data.profile,
-    [team, T] = useState(p.opponent),
+    [team, T] = useState(initial || p.opponent),
     [number, N] = useState(p.assignment);
   const roster = data.items
       .filter((i) => i.kind === "player")
@@ -162,7 +186,7 @@ export function Scout({ players = false }: { players?: boolean }) {
             />
             <button>Save player</button>
           </div>
-          {who && (
+          {players && who && (
             <button
               type="button"
               onClick={() =>
@@ -176,13 +200,22 @@ export function Scout({ players = false }: { players?: boolean }) {
           )}
         </form>
       )}
-      {who && (
+      {players && who && (
         <article>
           <h3>Matchup focus · {who.position}</h3>
           {/guard/i.test(who.position)
             ? "Study ball screens and passing angles."
             : "Review post position and help rotations."}
         </article>
+      )}
+      {!players && !!roster.length && (
+        <div className="row">
+          {roster.map((r) => (
+            <span key={r.id}>
+              #{r.number} {r.name} · {r.position}
+            </span>
+          ))}
+        </div>
       )}
       {demo &&
         data.items
@@ -296,7 +329,7 @@ export function Plan() {
       <h3>Study objective</h3>
       <p>
         {missed.length
-          ? "Retry " + missed.length + " missed reads in Study Center. "
+          ? "Retry " + missed.length + " missed reads in Training. "
           : ""}
         {!p.position
           ? "Study your assignment and identify the next pass."
@@ -305,24 +338,32 @@ export function Plan() {
             : "Check help positioning and rebounding responsibility."}
       </p>
       {!recommended.length && <p>Tag opponent footage to tailor the plan.</p>}
-      {["Offense", "Defense"].map((side) => (
-        <div key={side}>
-          <h3>On {side.toLowerCase()}</h3>
-          {recommended
-            .filter((c) =>
-              c.phase
-                .toLowerCase()
-                .includes(side === "Defense" ? "offense" : "defense"),
-            )
-            .slice(0, 3)
-            .map((c) => (
-              <article key={c.id}>
-                {c.advice}
-                <Evidence list={[c]} />
-              </article>
-            ))}
-        </div>
-      ))}
+      {["Offense", "Defense"]
+        .filter((side) =>
+          recommended.some((c) =>
+            c.phase
+              .toLowerCase()
+              .includes(side === "Defense" ? "offense" : "defense"),
+          ),
+        )
+        .map((side) => (
+          <div key={side}>
+            <h3>On {side.toLowerCase()}</h3>
+            {recommended
+              .filter((c) =>
+                c.phase
+                  .toLowerCase()
+                  .includes(side === "Defense" ? "offense" : "defense"),
+              )
+              .slice(0, 3)
+              .map((c) => (
+                <article key={c.id}>
+                  {c.advice}
+                  <Evidence list={[c]} />
+                </article>
+              ))}
+          </div>
+        ))}
       {!!self.length && (
         <>
           <h3>Review your #{p.jersey} tags</h3>
@@ -370,6 +411,7 @@ export function Analytics() {
         </p>
         <Evidence list={missed} />
       </section>
+      <Activity />
       <Evaluation />
     </>
   );
@@ -481,6 +523,38 @@ export function Coach() {
             <Remove id={i.id} />
           </article>
         ))}
+    </section>
+  );
+}
+export function Activity() {
+  const { data } = useApp();
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const date = new Date();
+    date.setDate(date.getDate() + i - 6);
+    const count = data.attempts.filter(
+      (a) => new Date(a.time).toDateString() === date.toDateString(),
+    ).length;
+    return {
+      label: date.toLocaleDateString("en", { weekday: "short" }),
+      count,
+    };
+  });
+  const max = Math.max(1, ...days.map((d) => d.count));
+  return (
+    <section className="panel">
+      <div className="split">
+        <h3>Study activity</h3>
+        <small>Reviews · Last 7 days</small>
+      </div>
+      <div className="activity">
+        {days.map((d) => (
+          <div key={d.label}>
+            <strong>{d.count}</strong>
+            <i style={{ height: (70 * d.count) / max + 2 }} />
+            <small>{d.label}</small>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }

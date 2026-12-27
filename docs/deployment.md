@@ -1,16 +1,16 @@
 # Cosmo IQ on free plans
 
-For a standalone demo, follow section 1 and skip the hosting setup. Use the repository root in Vercel, Node 24, npm ci, npm run build and dist. Keep Vercel system environment variables enabled. Leave API_ORIGIN unset for demo-only deployments. Preserve any existing working production backend configuration. Test Try Demo and refresh /demo on the preview deployment before merging. Verify the deployed source commit in Vercel. The included MP4 is an original animated drill. Local films and their annotations last until reload. Sample progress and demo profile edits use localStorage on the current browser and origin. Reset demo clears them.
+Render serves the complete app on one HTTPS origin. For an existing service check Settings → Build & Deploy → Repository and Branch, then compare the latest successful deployment SHA with the reviewed Git commit. If the service already tracks the development repository, open a pull request from feature/film-workspace into the tracked branch. Skip the cross-repository steps below. A separate frontend service is optional.
 
-For real accounts, Vercel serves the Vite frontend. It forwards same-origin /api requests to one Render Docker web service. Render runs Express, the existing password and session logic, and FFmpeg. Supabase provides Postgres and a private Storage bucket. Supabase Auth is unused. No browser receives database, storage, mail or AI credentials.
+Before deploying to an existing Supabase project, back up the database and run the two additive ALTER TABLE statements at the end of migrations/supabase.sql as the schema owner. Existing videos retain their names, ownership and film. Dates for earlier uploads remain unknown.
 
 Render Free can sleep and lose local files. Only temporary conversion files belong on its disk. Supabase Free has storage, database and bandwidth limits and may pause inactive projects. Use existing free accounts and small authorized samples. Decline upgrades, paid add-ons, paid disks, paid compute and charges. Check current dashboards before deploying. Leave AI credentials unset for a zero-spend demo. Use only plans you qualify for.
 
 ## 1. Review GitHub history first
 
-The development repository is anishmanthena123/Cosmo-Hacks-Project. Commit c12fa90 on main implements email/password signup with optional athlete settings. The feature/browser-demo branch builds on it. The reported Vercel source is anishmanthena03/cosmo-hacks-project. Confirm the spelling, ownership and your access. A GitHub “Repository not found” error can mean a private repository. Stop if read access fails. Do not initialize a replacement repository.
+The development repository is anishmanthena123/Cosmo-Hacks-Project. Commit c12fa90 on main implements email/password signup with optional athlete settings. The feature/film-workspace branch builds on it. The previously reported separate frontend repository is anishmanthena03/cosmo-hacks-project. Confirm the spelling, ownership and your access. A GitHub “Repository not found” error can mean a private repository. Stop if read access fails. Do not initialize a replacement repository.
 
-Open the Vercel project → Settings → Git and check the repository. Under Settings → Environments → Production check the tracked branch. The GitHub default branch can differ. Check the Production deployment's Source commit. In a fresh directory on a machine signed into both GitHub accounts, run the following in Bash or Git Bash. Replace main on the PROD line if Vercel shows another production branch.
+Only follow the example below if Render actually tracks the second repository. Substitute the verified destination and branch. In a fresh directory on a machine signed into both GitHub accounts, run the following in Bash or Git Bash. Replace main on the PROD line if Render shows another production branch.
 
 ```bash
 git clone https://github.com/anishmanthena03/cosmo-hacks-project.git cosmo-review
@@ -21,24 +21,24 @@ git switch --no-track -c review/cosmo-hosting "origin/$PROD"
 git remote add development https://github.com/anishmanthena123/Cosmo-Hacks-Project.git
 git fetch development
 git status --short
-git rev-parse "origin/$PROD" development/feature/browser-demo
-git log --oneline --left-right "origin/$PROD...development/feature/browser-demo"
-git diff --stat "origin/$PROD" development/feature/browser-demo
+git rev-parse "origin/$PROD" development/feature/film-workspace
+git log --oneline --left-right "origin/$PROD...development/feature/film-workspace"
+git diff --stat "origin/$PROD" development/feature/film-workspace
 git bundle create ../cosmo-before-sync.bundle --all
 git bundle verify ../cosmo-before-sync.bundle
-git merge-base "origin/$PROD" development/feature/browser-demo
+git merge-base "origin/$PROD" development/feature/film-workspace
 ```
 
 Keep the backup private. If the review branch name already exists, choose another unused name. If the destination already includes the deployment commit, no merge is needed. Otherwise, when merge-base prints a common ancestor, run
 
 ```bash
-git merge --no-ff --no-commit development/feature/browser-demo
+git merge --no-ff --no-commit development/feature/film-workspace
 ```
 
 If there is no common ancestor, first confirm both projects are the same app. For independently initialized copies only, use this alternative on the review branch
 
 ```bash
-git merge --no-ff --no-commit --allow-unrelated-histories development/feature/browser-demo
+git merge --no-ff --no-commit --allow-unrelated-histories development/feature/film-workspace
 ```
 
 Review both sides of every conflict, including deployment settings. Preserve destination-specific work. Stage only reviewed files with git add followed by their paths. To cancel an in-progress merge run git merge --abort. Never use a blanket overwrite or force push. If an existing vercel.json conflicts with vercel.ts, reconcile the existing rules into one configuration before proceeding. Check for secrets and private data in both histories. If Git reports unrelated project content, stop.
@@ -73,11 +73,11 @@ Inside psql run `\password cosmo_app` and enter the new password at the prompts.
 5. Storage → New bucket → name **films** → Public off. Allow application/octet-stream and object sizes of at least 16 MiB. No anonymous read/write policies or public links. Get the legacy service_role JWT from Project Settings → API Keys for the server. The application verifies the bucket is private on startup. Never use the anon key or put the service role in VITE_*.
 6. This creates an empty hosted database. It never copies or replaces a local database. If any machine already has real accounts, stop the old server and back up the whole DATA_DIR including SQLite files, originals and derivatives. Keep that copy private. Do not switch those users until an explicit import has preserved IDs, password digests, JSON, clip relationships and media, with counts and sign-in verified. The local SQLite mode remains available. Git synchronization does not migrate user data.
 
-## 3. Create the Render backend
+## 3. Configure the Render web service
 
 Render Dashboard → New → Web Service → Git Provider. Connect the verified repo and the reviewed branch for initial testing. Choose Docker, root repository directory, ./Dockerfile, one instance, Free, no disk, auto-deploy off. Use /api/health as health check. Alternatively import [render.yaml](../render.yaml) as a Blueprint, checking Free before applying. Do not create both services. After PR merge switch the service branch to the verified production branch and manually deploy its latest commit.
 
-Docker installs Node 24 and FFmpeg and runs npm ci --omit=dev --no-audit --no-fund. Leave Render build and Docker command overrides empty. The image starts with npm run start:api and binds 0.0.0.0 on the injected PORT. No frontend build runs on Render. The bare root of the API service returns 404 by design. Use /api/health.
+Docker installs Node 24 and FFmpeg, runs npm ci and npm run build, then prunes development dependencies. Leave build and Docker command overrides empty. Remove any previous start:api override for a full-stack deployment. npm start serves dist and /api on 0.0.0.0 using Render’s injected PORT. No API_ORIGIN is needed.
 
 | Render setting | Value |
 | --- | --- |
@@ -95,30 +95,15 @@ Docker installs Node 24 and FFmpeg and runs npm ci --omit=dev --no-audit --no-fu
 
 Password recovery requires working mail. Do not enable verification without working delivery. No email provider is provisioned automatically. Only the backend reads credentials. Render may take time to wake. Check the logs for a successful start. Copy the assigned HTTPS service origin without a trailing /api. A private Codex preview or local address cannot serve as this origin.
 
-## 4. Connect Vercel and release
+## 4. Release and check
 
-In the correct Vercel project, use root directory ./, Node 24 and framework Other. Remove stale overrides after recording them. The [Vercel config](../vercel.ts) sets build command npm run build, output dist and same-origin rewrites. Install command is npm ci. Set **API_ORIGIN** in Settings → Environment Variables → Production to the actual Render HTTPS origin with no credentials, query or path. This is the only Vercel variable needed. Keep backend secrets out of Vercel. Do not point it back at the Vercel frontend. Configure Preview only for trusted branches with a test backend.
+After reviewing the diff, merge the pull request into the verified Render branch. Choose Manual Deploy → Deploy latest commit and compare the source SHA. Keep the previous successful deployment available for rollback.
 
-Once the PR is approved, merge it, preferably with a merge commit so both histories remain reachable. Check Render is running the merged source. Vercel normally deploys the tracked production branch automatically. Check Deployments → Source for the merged commit. For a changed environment variable choose the correct deployment → Redeploy without build cache. Never promote a build from an unrelated repository. For rollback use the previous known-good Vercel deployment and matching Render revision. Retain database backups.
-
-## 5. Production acceptance checks
-
-Replace the Render host and verify the Vercel domain before running these read-only checks.
-
-```bash
-BACKEND=https://YOUR-SERVICE.onrender.com
-SITE=https://cosmo-hacks-project.vercel.app
-curl -i "$BACKEND/api/health"
-curl -i "$SITE/api/health"
-curl -i "$SITE/api/data"
-curl -i "$SITE/dashboard"
-```
-
-Both health endpoints should return 200 with {"ok":true}. Signed-out data must return 401. The dashboard HTML should return 200 and show sign-in when logged out. A working backend health check and failing Vercel health check point to routing, origin or deployment selection. Check the source SHA and API_ORIGIN. The static frontend alone cannot answer /api/auth.
+Open the assigned HTTPS service URL. Check that /, /demo and /dashboard load, /api/health returns 200 and a signed-out request to /api/data returns 401. Open Try Demo and confirm the sample workspace works without signing in. For an existing separate static frontend, keep its current optional API_ORIGIN pointing to this service.
 
 1. In a private window create a test account with just email and password. Verify email if enabled. Confirm /api/auth returns JSON, a Secure HttpOnly cookie is set after authentication and /dashboard loads. Refresh, save optional settings, sign out and sign in. Test reset with an inbox you control if configured.
 2. Upload an authorized short MP4 under 3 MB with an opponent name. Watch POST /api/upload and GET /api/data in Network. Expect conversion then Manual review when AI is off. Tag a play, add a note and test seeking. Range GET /api/video/ID should return 206. Check Storage for owner/video paths with original and playback parts.
 3. In another signed-in account, requesting that video must return 404. In a signed-out browser it must return 401. Restart the Render service. Sign back in if needed. Confirm settings, tags and playback survive. Delete the test film and confirm the private objects and associated events disappear.
-4. Test one larger authorized clip within quota. The app accepts up to 1 GiB locally but free hosting limits are lower. Private originals plus converted copies, temporary space, upload timeouts and bandwidth all count. Storage uses 16 MiB parts after receipt. Browser uploads still use a single request through Vercel. If a provider returns 413, use shorter clips and check its request limits. A free service can sleep mid-job. Interrupted processing is retried on startup. A terminated upload before database insertion may leave orphan parts. Review storage usage before removing any orphan manually.
+4. Test one larger authorized clip within quota. The app accepts up to 1 GiB locally but free hosting limits are lower. Private originals plus converted copies, temporary space, upload timeouts and bandwidth all count. Storage uses 16 MiB parts after receipt. Uploads use one multipart request to Express. If a provider returns 413, use shorter clips and check its request limits. A free service can sleep mid-job. Interrupted processing is retried on startup. A terminated upload before database insertion may leave orphan parts. Review storage usage before removing any orphan manually.
 
 Free plan references: [Render](https://render.com/docs/free), [Supabase](https://supabase.com/pricing), [Vercel](https://vercel.com/docs/limits).

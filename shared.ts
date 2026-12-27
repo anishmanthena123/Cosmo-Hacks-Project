@@ -101,6 +101,8 @@ export type Profile = z.infer<typeof profile>;
 export type Play = z.infer<typeof play>;
 export type Clip = Play & { id: string; video: string; source: string };
 export type Video = {
+  provider?: string;
+  uploaded?: number | string;
   id: string;
   name: string;
   team: string;

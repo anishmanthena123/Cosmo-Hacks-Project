@@ -1,3 +1,4 @@
+import { Thumb } from "./thumb";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import {
   Eye,
@@ -44,7 +45,7 @@ export async function api(path: string, body?: unknown) {
 export const context = createContext<{
   data: Data;
   clips: Clip[];
-  go: (page: string) => void;
+  go: (page: string, team?: string) => void;
   open: (c: Clip) => void;
   save: (path: string, body: unknown) => Promise<boolean>;
   error: (s: string) => void;
@@ -116,7 +117,7 @@ export function Evidence({ list }: { list: Clip[] }) {
     <>
       {list.map((c) => (
         <button key={c.id} className="evidence" onClick={() => open(c)}>
-          <Play />
+          <Thumb id={c.video} at={c.start} />
           <span>
             {c.type} {c.player && "#" + c.player}
             <small>
@@ -165,6 +166,8 @@ export function ProfileFields({
                 value={p[key]}
                 list={[
                   "",
+                  "Guard",
+                  "Wing",
                   "Point guard",
                   "Shooting guard",
                   "Small forward",
@@ -264,7 +267,7 @@ export function Auth({
     <main className="auth">
       <section className="poster">
         <Brand />
-        <div className="art" />
+
         <div className="pitch">
           <b className="eyebrow">BASKETBALL INTELLIGENCE</b>
           <h1>
@@ -273,9 +276,34 @@ export function Auth({
             <em>Learn from it.</em>
           </h1>
           <p>
-            Turn game footage into scouting reports, interactive quizzes and a
-            sharper game plan.
+            Review tagged plays on your own footage. Follow timestamps from
+            scouting reports, then practice the next read with video quizzes.
           </p>
+        </div>
+        {!import.meta.env.STATIC_DEMO && (
+          <button
+            className="start"
+            onClick={() => {
+              change("register");
+              document.querySelector(".entry")?.scrollIntoView();
+            }}
+          >
+            Get Started <ArrowRight />
+          </button>
+        )}
+        <div className="product">
+          <div className="split">
+            <b>Study Center</b>
+            <small>Sample flashcard</small>
+          </div>
+          <article>
+            <small>Harbor Hawks · Wing</small>
+            <h3>Where does #24 wait when help comes?</h3>
+            <details>
+              <summary>Reveal answer</summary>In the deep right corner. Close
+              out under control and take away the three.
+            </details>
+          </article>
         </div>
         <footer>
           01 &nbsp; / &nbsp; FILM ROOM <i /> 02 &nbsp; / &nbsp; STUDY <i /> 03

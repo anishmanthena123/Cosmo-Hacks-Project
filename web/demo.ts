@@ -177,7 +177,11 @@ export function updateDemo(data: Data, path: string, body: unknown) {
   const base = { id, source: "Demo", video: b.video || "" };
   if (path === "profile") d.profile = profile.parse(body);
   else if (path === "local") d.videos.push(body as Video);
-  else if (path === "item") {
+  else if (path.startsWith("rename/")) {
+    d.videos.find((v) => v.id === path.slice(7))!.name = (
+      body as { name: string }
+    ).name;
+  } else if (path === "item") {
     const value = item.parse(body);
     if (value.kind === "event")
       validate(value, 0, d.videos.find((v) => v.id === base.video)!.duration);

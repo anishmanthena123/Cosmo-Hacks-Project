@@ -11,7 +11,7 @@ import { profile, item, validate, search, type Clip } from "./shared.ts";
 import { root, ai, prepare, analyze, predict } from "./media.ts";
 mkdirSync(root, { recursive: true, mode: 0o700 });
 if (
-  process.argv.includes("--api") &&
+  (process.argv.includes("--api") || process.env.RENDER) &&
   (!process.env.DATABASE_URL || process.env.SECURE_COOKIE !== "1")
 )
   throw Error("API hosting requires DATABASE_URL and SECURE_COOKIE=1");
@@ -66,7 +66,7 @@ api.get("/data", async (_, res) => {
     ai,
     items: await items(owner),
     videos: await sql(
-      "SELECT id,name,team,own,game,status,progress,duration,fps,width,height FROM videos WHERE owner=? ORDER BY rowid DESC",
+      "SELECT id,name,provider,uploaded,team,own,game,status,progress,duration,fps,width,height FROM videos WHERE owner=? ORDER BY rowid DESC",
     ).all(owner),
     attempts: await sql(
       "SELECT item,mode,correct,CAST(time AS DOUBLE PRECISION) AS time,rating FROM attempts WHERE owner=? ORDER BY time",
@@ -152,6 +152,14 @@ for (const v of await sql(
   "SELECT id FROM videos WHERE status IN ('Queued','Converting','Analyzing')",
 ).all())
   schedule(String(v.id));
+api.post("/rename/:id", async (req, res) => {
+  const name = z.string().trim().min(1).max(180).parse(req.body.name);
+  const result = await sql(
+    "UPDATE videos SET name=? WHERE owner=? AND id=?",
+  ).run(name, res.locals.owner, req.params.id);
+  if (!result.changes) return res.sendStatus(404);
+  res.json(true);
+});
 api.post(
   "/upload",
   multer({ dest: root, limits: { fileSize: 1024 ** 3, files: 1 } }).single(
@@ -161,10 +169,25 @@ api.post(
     if (!req.file) return res.sendStatus(400);
     const { filename: id, path, originalname } = req.file;
     try {
-      const { team, game, own } = z
+      if (
+        !/\.(mp4|mov|webm)$/i.test(originalname) ||
+        ![
+          "video/mp4",
+          "video/quicktime",
+          "video/webm",
+          "application/octet-stream",
+        ].includes(req.file.mimetype)
+      ) {
+        removeFiles(id);
+        return res.status(415).send("Choose an MP4, MOV or WebM video.");
+      }
+      const { team, game, own, provider } = z
         .object({
           team: z.string().trim().min(1).max(100),
           game: z.string().max(100),
+          provider: z
+            .enum(["File", "Direct", "Dropbox", "Google Drive"])
+            .default("File"),
           own: z.enum(["0", "1"]),
         })
         .parse(req.body);
@@ -186,7 +209,7 @@ api.post(
         await films.save(res.locals.owner + "/" + id + "/original", path);
       }
       const result = await sql(
-        "INSERT INTO videos(id,owner,name,team,game,own,hash,status,progress) VALUES(?,?,?,?,?,?,?,'Queued',0) ON CONFLICT(owner,hash) DO NOTHING",
+        "INSERT INTO videos(id,owner,name,team,game,own,hash,provider,uploaded,status,progress) VALUES(?,?,?,?,?,?,?,?,?,'Queued',0) ON CONFLICT(owner,hash) DO NOTHING",
       ).run(
         id,
         res.locals.owner,
@@ -195,6 +218,8 @@ api.post(
         game,
         Number(own),
         digest,
+        provider,
+        Date.now(),
       );
       if (!result.changes) {
         await films?.remove(res.locals.owner + "/" + id);

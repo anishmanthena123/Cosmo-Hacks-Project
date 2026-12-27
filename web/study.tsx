@@ -30,14 +30,18 @@ export function Study({
   player,
   day = false,
   initialTeam,
+  quizzes = false,
 }: {
   player?: string;
   day?: boolean;
   initialTeam?: string;
+  quizzes?: boolean;
 }) {
   const { clips, data, save } = useApp(),
     { profile: p, attempts: a, items, videos } = data;
-  const [mode, M] = useState(day ? "Game day" : "Flashcards"),
+  const [mode, M] = useState(
+      day ? "Game day" : quizzes ? "Video quizzes" : "Flashcards",
+    ),
     [team, S] = useState(
       initialTeam || (day || player ? p.opponent : "All teams"),
     ),
@@ -223,6 +227,7 @@ export function Study({
           <button>Save card</button>
         </form>
       )}
+      <progress value={seen.length} max={tasks.length || 1} />
       <p>
         {seen.length} / {tasks.length} reviewed ·{" "}
         {tasks.filter((t) => t.due <= Date.now()).length} due
@@ -235,6 +240,12 @@ export function Study({
       ) : !task || !c || (day && now >= end) ? (
         <>
           <h3>Session complete</h3>
+          <p>
+            {tasks.filter((t) => seen.includes(t.key) && t.mastered).length}{" "}
+            mastered ·{" "}
+            {tasks.filter((t) => seen.includes(t.key) && t.missed).length} to
+            revisit
+          </p>
           <button
             onClick={() => {
               reset();
@@ -353,7 +364,7 @@ function Exercise({
     } else if (t >= clip.end && !el.paused) el.pause();
   }
   return (
-    <article>
+    <article className="exercise">
       {clip && v && (videoCard || q || step === 2) && (
         <>
           <Player

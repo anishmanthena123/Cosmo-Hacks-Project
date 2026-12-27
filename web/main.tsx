@@ -5,7 +5,6 @@ import {
   persistDemo,
   updateDemo,
   storageKey,
-  media,
 } from "./demo";
 import { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
@@ -23,7 +22,11 @@ import {
   Menu,
   ArrowUpRight,
   LogOut,
-  Trash2,
+  Upload,
+  LibraryBig,
+  CirclePlay,
+  User,
+  PanelLeft,
 } from "lucide-react";
 import "@fontsource-variable/inter";
 import "./style.css";
@@ -36,22 +39,34 @@ import {
   Evidence,
   ProfileFields,
   useApp,
-  stamp,
 } from "./core";
-import { Room, UploadFilm, Filters } from "./film";
-import { Analytics, Coach, Plan, Scout, useProgress } from "./insights";
+import { Library } from "./library";
+import { UploadFilm } from "./import";
+import { Room, Filters } from "./film";
+import {
+  Activity,
+  Analytics,
+  Coach,
+  Plan,
+  Scout,
+  useProgress,
+} from "./insights";
 import { Study } from "./study";
 const pages = [
-  "Dashboard",
+  "Overview",
   "Film Room",
   "Scouting Reports",
-  "Player Profiles",
-  "Study Center",
+  "Opponent Profiles",
+  "Flashcards",
   "AI Coach",
   "Game Plans",
   "Game Day Mode",
   "Performance Analytics",
-  "Profile Settings",
+  "Profile",
+  "Film Library",
+  "Interactive Video Quizzes",
+  "Settings",
+  "Upload Film",
 ];
 const icons = [
   LayoutDashboard,
@@ -63,7 +78,11 @@ const icons = [
   Map,
   Timer,
   ChartColumn,
+  User,
+  LibraryBig,
+  CirclePlay,
   Settings,
+  Upload,
 ];
 function App() {
   const [data, D] = useState<Data | null | undefined>(() =>
@@ -75,6 +94,9 @@ function App() {
     [film, V] = useState(""),
     [focus, F] = useState<Clip>(),
     [version, K] = useState(0);
+  const [collapsed, C] = useState(false),
+    [reportTeam, RT] = useState(""),
+    [back, Back] = useState<{ page: number; y: number }>();
   const seq = useRef(0);
   async function reload() {
     if (demo) return;
@@ -97,6 +119,8 @@ function App() {
         history.replaceState(null, "", "/");
         G(0);
         M(false);
+        Back(undefined);
+        RT("");
         V("");
         F(undefined);
         D(null);
@@ -129,22 +153,30 @@ function App() {
         }}
       />
     );
-  function go(s: string) {
+  function go(s: string, team = "") {
+    if (s === "Scouting Reports") RT(team);
+    Back(undefined);
+    if (
+      s === "Film Room" &&
+      !data?.videos.some((v) => v.id === film) &&
+      data?.videos.length
+    )
+      V(data.videos[0].id);
     G(pages.indexOf(s));
     if (!demo)
       history.replaceState(
         null,
         "",
-        s === "Profile Settings" ? "/settings" : "/dashboard",
+        s === "Profile" ? "/settings" : "/dashboard",
       );
     M(false);
     window.scrollTo(0, 0);
   }
   function select(id: string, c?: Clip) {
-    V(id);
     F(c);
     K((v) => v + 1);
     go("Film Room");
+    V(id);
   }
   async function save(path: string, body: unknown) {
     try {
@@ -177,27 +209,56 @@ function App() {
         clips,
         save,
         go,
-        open: (c) => select(c.video, c),
+        open: (c) => {
+          select(c.video, c);
+          if (page === 2 || page === 3) Back({ page, y: window.scrollY });
+        },
         error: E,
       }}
     >
-      <aside className={menu ? "shown" : ""}>
+      <aside className={(menu ? "shown " : "") + (collapsed ? "mini" : "")}>
         <Brand />
-        <small>WORKSPACE</small>
-        {pages.map((s, i) => {
-          const Icon = icons[i];
-          return (
-            <button
-              className={page === i ? "selected" : ""}
-              key={s}
-              onClick={() => go(s)}
-            >
-              <Icon />
-              {s}
-            </button>
-          );
-        })}
         <button
+          className="primary"
+          title="Upload Film"
+          aria-label="Upload Film"
+          onClick={() => go("Upload Film")}
+        >
+          <Upload />
+          <span>Upload Film</span>
+        </button>
+        {Object.entries({
+          Workspace: [0, 10, 1],
+          "Game preparation": [2, 3, 6],
+          Training: [4, 11, 7],
+          Intelligence: [5, 8],
+          Account: [9, 12],
+        }).map(([group, ids]) => (
+          <div key={group}>
+            <small>{group}</small>
+            {ids.map((i) => {
+              const Icon = icons[i];
+              return (
+                <button
+                  title={pages[i]}
+                  aria-label={pages[i]}
+                  aria-current={page === i ? "page" : undefined}
+                  className={page === i ? "selected" : ""}
+                  key={i}
+                  onClick={() => go(pages[i])}
+                >
+                  <Icon />
+                  <span>{pages[i]}</span>
+                </button>
+              );
+            })}
+          </div>
+        ))}
+        <button
+          title={demo ? (portable ? "Reset demo" : "Exit demo") : "Sign out"}
+          aria-label={
+            demo ? (portable ? "Reset demo" : "Exit demo") : "Sign out"
+          }
           className="logout"
           onClick={() => {
             if (demo) {
@@ -213,16 +274,30 @@ function App() {
           }}
         >
           <LogOut />
-          {demo ? (portable ? "Reset demo" : "Exit demo") : "Sign out"}
+          <span>
+            {demo ? (portable ? "Reset demo" : "Exit demo") : "Sign out"}
+          </span>
         </button>
       </aside>
       <main className="work">
         <header>
-          <button aria-label="Navigation" onClick={() => M(!menu)}>
+          <button
+            aria-expanded={menu}
+            aria-label="Navigation"
+            onClick={() => M(!menu)}
+          >
             <Menu />
           </button>
+          <button
+            className="collapse"
+            aria-label="Toggle sidebar"
+            aria-expanded={!collapsed}
+            onClick={() => C(!collapsed)}
+          >
+            <PanelLeft />
+          </button>
           <span>Basketball &nbsp; / &nbsp; {pages[page]}</span>
-          <button onClick={() => go("Profile Settings")}>
+          <button title="My profile" onClick={() => go("Profile")}>
             <b>{p.name[0] || "C"}</b>
             {p.name || "My profile"}
             {p.jersey && " · #" + p.jersey}
@@ -252,44 +327,90 @@ function App() {
               </button>
             </div>
           )}
-          <div className="eyebrow">
-            {[p.team, p.position].filter(Boolean).join(" / ") ||
-              "Athlete workspace"}
+          <div className="split">
+            <div>
+              <div className="eyebrow">
+                {[p.team, p.position].filter(Boolean).join(" / ") ||
+                  "Athlete workspace"}
+              </div>
+              <h2>
+                {page === 0
+                  ? p.name
+                    ? "Welcome back, " + p.name.split(" ")[0]
+                    : "Your dashboard"
+                  : pages[page]}
+              </h2>
+            </div>
+            {[0, 1, 10].includes(page) && (
+              <button className="primary" onClick={() => go("Upload Film")}>
+                <Upload />
+                Upload Film
+              </button>
+            )}
           </div>
-          <h2>
-            {page === 0
-              ? p.name
-                ? "Welcome back, " + p.name.split(" ")[0]
-                : "Your dashboard"
-              : pages[page]}
-          </h2>
           {page === 0 && <Dashboard select={select} />}
+          {page === 13 && (
+            <UploadFilm
+              select={(id) => {
+                reload();
+                select(id);
+              }}
+            />
+          )}
+          {page === 10 && <Library select={select} />}
           {page === 1 && (
             <>
-              {v?.duration ? <Room v={v} focus={focus} key={version} /> : null}
-              <div className="grid">
-                <Library select={select} />
-                {demo ? (
-                  <LocalFilm select={select} />
-                ) : (
-                  <UploadFilm
-                    select={(id) => {
-                      reload();
-                      select(id);
-                    }}
-                  />
-                )}
-              </div>
-              <section className="panel">
-                <h3>Search all film</h3>
+              {back && (
+                <button
+                  onClick={() => {
+                    G(back.page);
+                    Back(undefined);
+                    requestAnimationFrame(() => window.scrollTo(0, back.y));
+                  }}
+                >
+                  ← Return to {pages[back.page]}
+                </button>
+              )}
+              {v?.duration ? (
+                <Room v={v} focus={focus} key={version} />
+              ) : v ? (
+                <section role="status" className="panel">
+                  {v.name} · {v.status}{" "}
+                  {v.status === "Analyzing" && v.progress + "%"}
+                  <button onClick={() => go("Film Library")}>
+                    View library
+                  </button>
+                </section>
+              ) : (
+                <UploadFilm
+                  select={(id) => {
+                    reload();
+                    select(id);
+                  }}
+                />
+              )}
+              {v && (
+                <button onClick={() => go("Film Library")}>Switch film</button>
+              )}
+              <details>
+                <summary>Search all film</summary>
                 <Filters list={clips} />
-              </section>
+              </details>
             </>
           )}
-          {(page === 2 || page === 3) && (
-            <Scout key={page} players={page === 3} />
+          {(page === 2 || page === 3 || back) && (
+            <div hidden={!!back}>
+              <Scout
+                key={back?.page ?? page}
+                initial={reportTeam}
+                players={(back?.page ?? page) === 3}
+              />
+            </div>
           )}
-          {page === 4 && <Study />}
+          {(page === 4 || page === 11) && (
+            <Study key={page} quizzes={page === 11} />
+          )}
+          {page === 12 && <Preferences settings />}
           {page === 5 && <Coach />}
           {page === 6 && <Plan />}
           {page === 7 && (
@@ -305,172 +426,103 @@ function App() {
     </context.Provider>
   );
 }
-function LocalFilm({ select }: { select: (id: string) => void }) {
-  const { save, error, data } = useApp();
-  return (
-    <section className="panel">
-      <h3>Open local footage</h3>
-      <p>
-        Choose a clip you have permission to use. Tag plays and add quizzes
-        here. Local film and its edits clear on refresh. Nothing is uploaded.
-      </p>
-      <input
-        aria-label="Local video"
-        type="file"
-        accept="video/*"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (!file) return;
-          e.target.value = "";
-          const url = URL.createObjectURL(file),
-            el = document.createElement("video"),
-            id = crypto.randomUUID();
-          const fail = () => {
-            URL.revokeObjectURL(url);
-            error("Choose a playable MP4 or WebM clip.");
-          };
-          el.onerror = fail;
-          el.onloadedmetadata = async () => {
-            if (!Number.isFinite(el.duration) || !el.videoWidth) return fail();
-            media.set(id, url);
-            if (
-              await save("local", {
-                id,
-                name: file.name,
-                team: data.profile.opponent || "Practice",
-                game: "Local only",
-                duration: el.duration,
-                width: el.videoWidth,
-                height: el.videoHeight,
-                fps: 30,
-                status: "Ready",
-                progress: 100,
-                own: 0,
-              })
-            )
-              select(id);
-          };
-          el.preload = "metadata";
-          el.src = url;
-        }}
-      />
-    </section>
-  );
-}
-function Library({ select }: { select: (id: string) => void }) {
-  const { data, save, go } = useApp();
-  return (
-    <section className="panel">
-      <h3>Film library</h3>
-      {!data.videos.length && (
-        <>
-          <p>Your library is empty. Start with a game recording.</p>
-          <button onClick={() => go("Film Room")}>Open Film Room</button>
-        </>
-      )}
-      {data.videos.map((v) => (
-        <div className="row" key={v.id}>
-          <button className="film" onClick={() => select(v.id)}>
-            <Clapperboard />
-            <span>
-              {v.name}
-              <small>
-                {v.team} · {v.game} {v.duration ? stamp(v.duration) : ""} ·{" "}
-                {v.status} {v.status === "Analyzing" ? v.progress + "%" : ""}
-              </small>
-            </span>
-          </button>
-          {(v.status.includes("failed") ||
-            v.status.includes("Invalid") ||
-            (v.status === "Manual review" && data.ai)) && (
-            <button onClick={() => save("video/" + v.id, {})}>Retry</button>
-          )}
-          <button
-            aria-label="Delete film"
-            onClick={() =>
-              confirm(
-                "Delete footage, associated plays, reviews and coach chat history?",
-              ) && save("video/" + v.id, "delete")
-            }
-          >
-            <Trash2 />
-          </button>
-        </div>
-      ))}
-    </section>
-  );
-}
 function Dashboard({ select }: { select: (id: string) => void }) {
   const { data, go, clips } = useApp(),
     { score, metrics, recommended, missed } = useProgress(),
     p = data.profile;
   return (
     <>
-      <div className="hero">
-        <div>
-          <div className="eyebrow">
-            NEXT MATCHUP &nbsp; / &nbsp; {p.date || "DATE TBD"}
+      {!data.videos.length && !data.items.length ? (
+        <Library compact select={select} />
+      ) : null}
+      {(!!p.opponent || !!data.videos.length) && (
+        <div className="hero">
+          <div>
+            <div className="eyebrow">
+              NEXT MATCHUP &nbsp; / &nbsp; {p.date || "DATE TBD"}
+            </div>
+            <h2>{p.opponent ? "vs " + p.opponent : "Prepare for game day"}</h2>
+            <button className="primary" onClick={() => go("Game Day Mode")}>
+              <Timer />
+              Game Day Mode
+              <ArrowUpRight />
+            </button>
           </div>
-          <h2>{p.opponent ? "vs " + p.opponent : "Prepare for game day"}</h2>
-          <button className="primary" onClick={() => go("Game Day Mode")}>
-            <Timer />
-            Game Day Mode
-            <ArrowUpRight />
-          </button>
+          <div
+            className="ring"
+            style={{
+              background:
+                "conic-gradient(#4f93ff " + (score || 0) + "%, #ffffff25 0)",
+            }}
+          >
+            <strong>
+              {score === null ? "—" : score + "%"}
+              <small>Readiness</small>
+            </strong>
+          </div>
         </div>
-        <div
-          className="ring"
-          style={{
-            background:
-              "conic-gradient(#4f93ff " + (score || 0) + "%, #ffffff25 0)",
-          }}
-        >
-          <strong>
-            {score ?? "—"}
-            <small>Readiness</small>
-          </strong>
+      )}
+      {!!data.items.length && (
+        <div className="metrics">
+          {Object.entries(metrics).map(([k, v]) => (
+            <button onClick={() => go("Performance Analytics")} key={k}>
+              <small>{k}</small>
+              {v}
+            </button>
+          ))}
         </div>
-      </div>
-      <div className="metrics">
-        {Object.entries(metrics).map(([k, v]) => (
-          <button onClick={() => go("Performance Analytics")} key={k}>
-            <small>{k}</small>
-            {v}
-          </button>
-        ))}
-      </div>
+      )}
+      {(!!data.videos.length || !!data.items.length) && (
+        <div className="grid">
+          <Library compact select={select} />
+          <section className="panel">
+            <h3>{missed.length ? "Retry missed plays" : "Recommended film"}</h3>
+            <Evidence
+              list={(missed.length ? missed : recommended).slice(0, 3)}
+            />
+            {!recommended.length && (
+              <p>
+                Tag footage against {p.opponent || "an opponent"} to build a
+                personalized deck.
+              </p>
+            )}
+            {recommended.some((c) => c.quiz) && (
+              <button
+                className="primary"
+                onClick={() => go("Interactive Video Quizzes")}
+              >
+                Practice reads
+              </button>
+            )}{" "}
+            <button onClick={() => go("Flashcards")}>
+              Study cards <ArrowUpRight />
+            </button>
+          </section>
+        </div>
+      )}
       <div className="grid">
-        <Library select={select} />
-        <section className="panel">
-          <h3>{missed.length ? "Retry missed plays" : "Recommended film"}</h3>
-          <Evidence list={(missed.length ? missed : recommended).slice(0, 3)} />
-          {!recommended.length && (
-            <p>
-              Tag footage against {p.opponent || "an opponent"} to build a
-              personalized deck.
-            </p>
-          )}
-          <button onClick={() => go("Study Center")}>
-            Study Center <ArrowUpRight />
-          </button>
-        </section>
+        {!!clips.length && (
+          <section className="panel">
+            <h3>Latest scouting observations</h3>
+            <Evidence
+              list={clips
+                .filter((c) =>
+                  data.videos.some((v) => !v.own && v.id === c.video),
+                )
+                .slice(-3)
+                .reverse()}
+            />
+            <button onClick={() => go("Scouting Reports")}>
+              Scouting Reports <ArrowUpRight />
+            </button>
+          </section>
+        )}
+        {!!data.attempts.length && <Activity />}
       </div>
-      <section className="panel">
-        <h3>Latest scouting observations</h3>
-        <Evidence
-          list={clips
-            .filter((c) => data.videos.some((v) => !v.own && v.id === c.video))
-            .slice(-3)
-            .reverse()}
-        />
-        <button onClick={() => go("Scouting Reports")}>
-          Scouting Reports <ArrowUpRight />
-        </button>
-      </section>
     </>
   );
 }
-function Preferences() {
+function Preferences({ settings = false }: { settings?: boolean }) {
   const { data, save } = useApp(),
     [p, P] = useState(data.profile),
     [done, D] = useState(false);
@@ -484,18 +536,23 @@ function Preferences() {
       }}
     >
       <p>
-        All profile fields are optional. Basketball tools are available with or
-        without a profile.
+        {settings
+          ? "Set coaching preferences for your study sessions."
+          : "All profile fields are optional."}
       </p>
-      <ProfileFields p={p} set={P} />
-      <label>
-        Coach instructions
-        <textarea
-          value={p.instructions}
-          onChange={(e) => P({ ...p, instructions: e.target.value })}
-        />
-      </label>
-      <button className="primary">{done ? "Saved" : "Save profile"}</button>
+      {!settings && <ProfileFields p={p} set={P} />}
+      {settings && (
+        <label>
+          Coach instructions
+          <textarea
+            value={p.instructions}
+            onChange={(e) => P({ ...p, instructions: e.target.value })}
+          />
+        </label>
+      )}
+      <button className="primary">
+        {done ? "Saved" : settings ? "Save settings" : "Save profile"}
+      </button>
       <p>
         Multimodal provider ·{" "}
         {demo

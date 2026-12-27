@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-For local SQLite development leave hosted database and Supabase variables unset. Open http://localhost:3000. Choose **Create account**. No seed users or demo plays are included. A writable local disk is required. The server creates .data and applies migrations/001.sql and migrations/002.sql at startup. There is no separate migration command. Back up the entire data directory with the server stopped before upgrading.
+For local SQLite development leave hosted database and Supabase variables unset. Open http://localhost:3000. Choose **Create account**. Try Demo opens a browser-only workspace with a labeled simulation. Private accounts start empty. A writable local disk is required. The server creates .data and applies migrations/001.sql and migrations/002.sql at startup. There is no separate migration command. Back up the entire data directory with the server stopped before upgrading.
 
 | Command | Purpose |
 | --- | --- |
@@ -23,6 +23,12 @@ For local SQLite development leave hosted database and Supabase variables unset.
 | npm test | Build, run Node tests and launch a separate production server on 3147 and a mail-isolated test server on 3148 with Playwright |
 
 The browser test defaults to /usr/bin/chromium. Set CHROMIUM to another compatible executable with H.264 playback if needed. Tests use ignored .data-test and test-results folders. The generated test patterns and provider fixture are confined to tests. They establish software behavior, not basketball accuracy.
+
+## Film sources
+
+Choose Upload Film → Video file for browser-playable MP4, MOV or WebM. Preview, replace or cancel before the transfer completes. Retry a transfer by submitting again. Conversion and analysis continue in the library. A failed analysis can be retried from the film card. Frame steps use the average server-reported frame rate, with a 30 fps estimate for local demo files.
+
+Video link previews run in the browser. Authorized direct HTTPS links must return an appropriate video MIME type without redirects, permit cross-origin reads and fit within 1 GiB and two hours. Browser memory and free hosting limits can be lower. Dropbox and Drive direct media hosts follow the same rules. Shared Drive and YouTube links use provider embeds where permitted. Dropbox sharing pages and Hudl open externally. Use an authorized file for analysis when a provider restricts downloading. Links are never sent to Express. Only the confirmed video file and its metadata enter the upload pipeline. Demo footage stays local and clears on refresh.
 
 ## Accounts and deployment
 
@@ -48,17 +54,17 @@ Without a provider, uploads show **Manual review** and Coach searches saved note
 ## Demo walkthrough
 
 1. Register with email and password. Optionally add a team, jersey, position, next opponent, coach instructions and game date in Profile Settings.
-2. In Film Room drop a short, authorized recording. Choose Opponent or My team. Match the team spelling to the profile. Include a game identifier. Allow conversion to finish.
+2. In Upload Film drop a short, authorized recording. Choose Opponent or My team. Match the team spelling to the profile. Include a game identifier. Allow conversion to finish.
 3. With AI enabled, review the timeline as detections arrive. Click a marker or search for a play. Verify the team, jersey, confidence, explanation, time range and quiz against the video. Remove incorrect events or edit them. Empty results are possible.
 4. For manual review, pause before a play and choose **Tag play**. Enter absolute seconds, observation, tactical cue and optional verified jersey. Choose a shape and click **Draw at current frame**, then click the video. Arrows and moving highlights need two points. Add a quiz with distinct options, correct choice, explanation and a pause inside the play. Save it.
 5. Open Scouting Reports. Select a clip under a claim to jump to the evidence. Confirm roster entries in Player Profiles and assign a matchup. Compare own-team tags in the report disclosure.
-6. In Study Center choose a deck. Flip a card, review the video and rate recall. Choose Video quizzes, play to the pause and answer. The original sequence resumes with feedback. Use Next exercise to advance.
+6. In Flashcards choose a deck. Flip a card, review the video and rate recall. Choose Video quizzes, play to the pause and answer. The original sequence resumes with feedback. Use Next exercise to advance.
 7. Ask AI Coach about a tagged play and inspect its links. Open Game Plans for priorities. Start a timed Game Day session, then inspect Performance Analytics. Mark film studied in the film room to update completion.
 8. For a pilot, label film independently before viewing detections. Follow [evaluation guidance](docs/architecture.md#evaluation) and export anonymous JSON in Performance Analytics.
 
 ## Architecture and scope
 
-React and TypeScript run in the browser. Express serves a same-origin API, SQLite stores structured records and local files hold video. This single-host architecture keeps free development independent of hosted services and supports byte-range playback and local FFmpeg workers. Hosted API mode uses a PostgreSQL session pool and private Supabase Storage instead. Render runs npm run start:api from the Docker image. No secrets belong in the frontend. See [technical notes](docs/architecture.md) for ownership, storage, AI boundaries, annotations and scoring.
+React and TypeScript run in the browser. Express serves a same-origin API, SQLite stores structured records and local files hold video. This single-host architecture keeps free development independent of hosted services and supports byte-range playback and local FFmpeg workers. Hosted API mode uses a PostgreSQL session pool and private Supabase Storage instead. Render serves the frontend and API together via npm start in Docker. No secrets belong in the frontend. See [technical notes](docs/architecture.md) for ownership, storage, AI boundaries, annotations and scoring.
 
 This is a single-server hackathon application. Use a trusted private machine. The server listens on all interfaces. Restrict access at the network boundary. Before using real student data in production, add consent and retention workflows, HTTPS, isolated media workers, operational quotas, backups and a security review. No public deployment is included.
 
