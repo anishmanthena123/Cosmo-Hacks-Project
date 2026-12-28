@@ -4,8 +4,6 @@ test("private film to scout, card and timed quiz", async ({
   page,
   browser,
 }, info) => {
-  const email = crypto.randomUUID() + "@example.org",
-    password = crypto.randomUUID();
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   const click = (s: string) => button(s).click();
@@ -13,30 +11,12 @@ test("private film to scout, card and timed quiz", async ({
     page.getByLabel(s, { exact: true }).fill(v);
   page.on("pageerror", (e) => console.log(e.message));
   await page.goto("/");
-  await page.screenshot({ path: ".data-test/auth.png" });
-  await click("Create account");
-  await fill("Email address", email);
-  await fill("Password", password);
-  await click("Create account");
-  await expect(page.getByText("Your dashboard")).toBeVisible();
-  await page.reload();
   await expect(page.getByText("Your dashboard")).toBeVisible();
   await click("Profile");
+  await fill("Next opponent", "Lions");
   await click("Save profile");
   await expect(button("Saved")).toBeVisible();
-  for (const [k, v] of Object.entries({
-    "Full name": "Alex Reed",
-    "Your team": "Hawks",
-    "Jersey #": "7",
-    "Next opponent": "Lions",
-  }))
-    await fill(k, v);
-  await click("Save profile");
-  await expect(button("Saved")).toBeVisible();
-  await click("Overview");
-  await expect(page.getByText("Welcome back, Alex")).toBeVisible();
-  await page.screenshot({ path: ".data-test/home.png" });
-  await click("Film Room");
+  await click("Upload Film");
   const path = info.outputPath("sample.mp4");
   execFileSync("ffmpeg", [
     "-loglevel",
@@ -117,87 +97,13 @@ test("private film to scout, card and timed quiz", async ({
   await click("Navigation");
   await click("Performance Analytics");
   await expect(page.getByText("Quiz accuracy · 100%")).toBeVisible();
-  const data = await (await page.request.get("/api/data")).json();
-  expect(data.attempts).toHaveLength(2);
-  const other = await browser.newContext({
-    baseURL: info.project.use.baseURL,
-    extraHTTPHeaders: { "X-Cosmo": "1" },
-  });
-  const url = "/api/video/" + data.videos[0].id;
-  expect((await other.request.get(url)).status()).toBe(401);
-  expect(
-    (
-      await other.request.post("/api/auth", {
-        data: { email: "two" + email, password, action: "register" },
-      })
-    ).ok(),
-  ).toBeTruthy();
-  expect((await other.request.get(url)).status()).toBe(404);
-  expect((await other.request.delete(url)).status()).toBe(404);
-  const headers = { "X-Cosmo": "1" };
-  await page.request.delete(url, { headers });
-  expect(
-    (await (await page.request.get("/api/data")).json()).attempts,
-  ).toHaveLength(0);
-  await page.request.post("/api/logout", { headers });
-  expect(
-    (
-      await page.request.post("/api/auth", {
-        headers,
-        data: { email, password },
-      })
-    ).ok(),
-  ).toBeTruthy();
-  await other.close();
-});
 
-test("mobile registration, profile later, logout and returning login", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  const email = crypto.randomUUID() + "@example.org",
-    password = crypto.randomUUID();
-  const click = (name: string) =>
-    page.getByRole("button", { name, exact: true }).click();
-  await page.goto("/dashboard");
-  await click("Create account");
-  await expect(page.locator("input")).toHaveCount(2);
-  await page.getByLabel("Email address").fill(email);
-  const pw = page.getByLabel("Password", { exact: true });
-  await pw.fill(password);
-  await click("Show password");
-  await expect(pw).toHaveAttribute("type", "text");
-  await click("Hide password");
-  await expect(pw).toHaveAttribute("type", "password");
-  await click("Create account");
-  await expect(page.getByText("Your dashboard")).toBeVisible();
-  await expect(page).toHaveURL(/\/dashboard$/);
-  await click("Navigation");
-  await page.locator("aside").getByText("Scouting Reports").click();
-  await page.getByLabel("Opponent name").fill("Falcons");
-  await click("Set upcoming opponent");
-  await expect(page.getByLabel("Opponent", { exact: true })).toHaveValue(
-    "Falcons",
-  );
-  await click("Navigation");
-  await click("Sign out");
-  await expect(page.getByText("Welcome back")).toBeVisible();
-  expect((await page.request.get("/api/data")).status()).toBe(401);
-  await page.getByLabel("Email address").fill(email);
-  await pw.fill(password + "x");
-  await click("Sign in");
-  await expect(page.getByRole("alert")).toContainText("Incorrect");
-  await pw.fill(password);
-  await click("Sign in");
-  await expect(page.getByText("vs Falcons")).toBeVisible();
-  await page.goto("/settings");
-  await expect(page.getByLabel("Next opponent")).toHaveValue("Falcons");
-  await page.getByLabel("Next opponent").clear();
-  await click("Save profile");
-  await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
-  await page.reload();
-  await expect(page.getByLabel("Next opponent")).toHaveValue("");
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth),
-  ).toBeLessThanOrEqual(375);
+  const other = await browser.newContext({ baseURL: "http://127.0.0.1:3147" });
+  const guest = await other.newPage();
+  await guest.goto("/");
+  await expect(guest.getByText("Start with a game")).toBeVisible();
+  await expect(guest.locator(".film")).toHaveCount(0);
+  for (const path of ["data", "video/drive", "auth", "upload"])
+    expect((await guest.request.get("/api/" + path)).status()).toBe(404);
+  await other.close();
 });

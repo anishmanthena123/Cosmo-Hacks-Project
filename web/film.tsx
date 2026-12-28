@@ -1,4 +1,5 @@
-import { demo, media } from "./demo";
+import { analyze } from "./analysis";
+import { media } from "./workspace";
 import { useState, useRef, useEffect, type RefObject } from "react";
 import { Bookmark, ChevronLeft, ChevronRight, Maximize } from "lucide-react";
 import {
@@ -109,7 +110,7 @@ export function Player({
           controls
           controlsList="nofullscreen"
           preload="metadata"
-          src={demo ? media.get(v.id) : "/api/video/" + v.id}
+          src={media.get(v.id)}
         />
         <Overlay marks={marks} time={time} />
         {draw && (
@@ -268,6 +269,7 @@ export function Room({ v, focus }: { v: Video; focus?: Clip }) {
           {v.width} × {v.height} · {v.fps.toFixed(1)} fps · {stamp(v.duration)}{" "}
           · {v.status} {v.status === "Analyzing" && v.progress + "%"}
         </p>
+        <Analysis v={v} player={video} />
         <Player
           video={video}
           v={v}
@@ -720,5 +722,109 @@ function QuizEditor({
         />
       </Field>
     </article>
+  );
+}
+
+function Analysis({
+  v,
+  player,
+}: {
+  v: Video;
+  player: RefObject<HTMLVideoElement | null>;
+}) {
+  const { data, save, error } = useApp(),
+    [busy, B] = useState(false),
+    [message, M] = useState(""),
+    job = useRef<AbortController | null>(null);
+  useEffect(() => () => job.current?.abort(), []);
+  if (v.id === "drive")
+    return <small>Animated example · Sample observations and quiz</small>;
+  if (!data.ai)
+    return (
+      <small>
+        AI offline · Tag plays manually or configure AI_URL, AI_MODEL and AI_KEY
+        on the server.
+      </small>
+    );
+  async function run(whole: boolean) {
+    const el = player.current!;
+    const starts = whole
+      ? Array.from(
+          { length: Math.ceil(v.duration / 12) },
+          (_, n) => n * 12,
+        ).filter((n) => !v.analyzed?.includes(n))
+      : [Math.floor(el.currentTime * 2) / 2];
+    if (!starts.length) {
+      M("All windows analyzed. Select a specific play to retry.");
+      return;
+    }
+    if (
+      whole &&
+      !confirm(
+        "Send sampled frames from this film to the configured AI provider in " +
+          starts.length +
+          " requests? Provider usage may incur charges.",
+      )
+    )
+      return;
+    el.pause();
+    const controller = new AbortController();
+    job.current = controller;
+    B(true);
+    let count = 0;
+    try {
+      for (const [index, start] of starts.entries()) {
+        controller.signal.throwIfAborted();
+        M(
+          "Analyzing " +
+            stamp(start) +
+            " · " +
+            (index + 1) +
+            " of " +
+            starts.length,
+        );
+        const events = await analyze(
+          v,
+          media.get(v.id)!,
+          start,
+          controller.signal,
+        );
+        controller.signal.throwIfAborted();
+        if (!(await save("analysis", { events, video: v.id, start })))
+          throw Error(
+            "Could not save analysis. Check available storage and refresh.",
+          );
+        count += events.length;
+      }
+      M(
+        count
+          ? "Analysis saved in this browser."
+          : "No plays detected in this selection.",
+      );
+    } catch (e) {
+      M(
+        controller.signal.aborted
+          ? "Stopped. Completed selections are saved."
+          : "",
+      );
+      if (!controller.signal.aborted) error((e as Error).message);
+    } finally {
+      B(false);
+    }
+  }
+  return (
+    <div className="row">
+      <button disabled={busy} onClick={() => run(false)}>
+        Analyze next 12 seconds
+      </button>
+      <button disabled={busy} onClick={() => run(true)}>
+        Analyze full film
+      </button>
+      {busy && <button onClick={() => job.current?.abort()}>Cancel</button>}
+      <small role="status">
+        {message ||
+          "Analysis sends up to 24 frames per 12 seconds to the configured provider."}
+      </small>
+    </div>
   );
 }

@@ -1,14 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { Upload, Link2, FileVideo } from "lucide-react";
 import { useApp, Select, stamp } from "./core";
-import { demo, media } from "./demo";
+
 import { identify, retrieve, limit } from "./links";
 
-export function UploadFilm({ select }: { select: (id: string) => void }) {
+export function UploadFilm({
+  select,
+  initialLink = false,
+}: {
+  initialLink?: boolean;
+  select: (id: string) => void;
+}) {
   const { data, save } = useApp(),
     [side, S] = useState("Opponent"),
     [team, T] = useState(data.profile.opponent),
-    [link, L] = useState(false),
+    [link, L] = useState(initialLink),
     [raw, R] = useState(""),
     [embed, B] = useState(""),
     [message, M] = useState(""),
@@ -82,62 +88,29 @@ export function UploadFilm({ select }: { select: (id: string) => void }) {
         const form = new FormData(e.currentTarget),
           own = Number(side === "My team"),
           provider = link ? info?.provider || "Direct" : "File";
-        form.set("film", file);
-        form.set("own", String(own));
-        form.set("provider", provider);
-        if (demo) {
-          const id = crypto.randomUUID();
-          media.set(id, URL.createObjectURL(file));
-          if (
-            await save("local", {
-              id,
-              name: file.name,
-              team: team || "Practice",
-              game: String(form.get("game")),
-              own,
-              provider,
-              uploaded: Date.now(),
-              duration,
-              width: video.current.videoWidth,
-              height: video.current.videoHeight,
-              fps: 30,
-              status: "Ready",
-              progress: 100,
-            })
-          )
-            select(id);
-          return;
-        }
-        const x = new XMLHttpRequest(),
-          controller = new AbortController();
-        abort.current = controller;
-        controller.signal.onabort = () => x.abort();
-        x.open("POST", "/api/upload");
-        x.setRequestHeader("X-Cosmo", "1");
-        P("Uploading…");
-        M("");
-        x.upload.onload = () => P("Saving film…");
-        x.upload.onprogress = (e) =>
-          P(
-            e.loaded === e.total
-              ? "Saving film…"
-              : "Uploading " + Math.floor((e.loaded / e.total) * 100) + "%",
-          );
-        x.onloadend = () => {
-          P("");
-          if (controller.signal.aborted) return M("Transfer cancelled.");
-          if (
-            x.status === 200 &&
-            x.getResponseHeader("Content-Type")?.includes("application/json")
-          )
-            select(JSON.parse(x.responseText));
-          else
-            M(
-              x.responseText.slice(0, 160) ||
-                "Transfer failed. Retry or choose a smaller clip.",
-            );
-        };
-        x.send(form);
+        P("Saving film…");
+        const id = crypto.randomUUID();
+
+        if (
+          await save("local", {
+            file,
+            id,
+            name: file.name,
+            team: team || "Practice",
+            game: String(form.get("game")),
+            own,
+            provider,
+            uploaded: Date.now(),
+            duration,
+            width: video.current.videoWidth,
+            height: video.current.videoHeight,
+            fps: 30,
+            status: "Ready",
+            progress: 100,
+          })
+        )
+          select(id);
+        else P("");
       }}
     >
       <div className="row tabs">
@@ -270,7 +243,6 @@ export function UploadFilm({ select }: { select: (id: string) => void }) {
               }}
             />
             <input
-              required={!demo}
               aria-label="Team"
               name="team"
               maxLength={100}
@@ -286,15 +258,12 @@ export function UploadFilm({ select }: { select: (id: string) => void }) {
             />
           </div>
           <p>
-            {demo
-              ? "Film and edits stay in this tab until refresh. No upload or AI analysis."
-              : data.ai
-                ? "Only submit authorized footage. Sampled frames go to the configured AI provider."
-                : "Only submit authorized footage. AI offline · tag plays manually."}
+            Only save footage you have permission to use. This browser retains
+            the original. AI analysis is optional.{" "}
           </p>
           {!busy && (
             <button className="primary" disabled={!duration}>
-              {demo ? "Open in Film Room" : "Upload film"}
+              Upload film
             </button>
           )}
         </>

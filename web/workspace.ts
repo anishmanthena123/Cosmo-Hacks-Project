@@ -8,9 +8,7 @@ import {
   type Video,
 } from "../shared";
 import drive from "./drive.mp4?inline";
-export const portable = location.protocol === "file:";
-export const demo = portable || /^\/demo\/?$/.test(location.pathname);
-export const storageKey = "cosmo.demo.v1";
+import { ask } from "./analysis";
 export const media = new Map([["drive", drive]]);
 const team = "Harbor Hawks";
 const other = "Summit Wolves";
@@ -154,16 +152,7 @@ function seed(): Data {
     ],
   };
 }
-export function loadDemo(): Data {
-  try {
-    const saved = localStorage.getItem(storageKey);
-    if (saved) return JSON.parse(saved);
-  } catch {
-    /* Storage can be disabled. */
-  }
-  return seed();
-}
-export function updateDemo(data: Data, path: string, body: unknown) {
+export async function update(data: Data, path: string, body: unknown) {
   const d = structuredClone(data);
   const b = body as {
     id?: string;
@@ -174,9 +163,48 @@ export function updateDemo(data: Data, path: string, body: unknown) {
     question: string;
   };
   const id = b.id || crypto.randomUUID();
-  const base = { id, source: "Demo", video: b.video || "" };
-  if (path === "profile") d.profile = profile.parse(body);
-  else if (path === "local") d.videos.push(body as Video);
+  const base = { id, source: "Athlete", video: b.video || "" };
+  if (path === "sample") {
+    if (!d.videos.some((v) => v.id === "drive")) {
+      const sample = seed();
+      d.videos.push(...sample.videos);
+      d.items.push(
+        ...sample.items.filter((i) => !d.items.some((x) => x.id === i.id)),
+      );
+      if (!d.profile.opponent) d.profile.opponent = team;
+    }
+  } else if (path === "analysis") {
+    const { events, video } = body as { events: Clip[]; video: string };
+    const v = d.videos.find((v) => v.id === video);
+    if (!v) throw Error("Film no longer available.");
+    for (const event of events) {
+      validate(event, 0, v.duration);
+      if (
+        !d.items.some(
+          (i) =>
+            i.video === video &&
+            i.kind === "event" &&
+            i.type === event.type &&
+            i.start < event.end &&
+            i.end > event.start,
+        )
+      )
+        d.items.push({
+          ...event,
+          video,
+          id: crypto.randomUUID(),
+          source: "AI",
+        });
+    }
+    const start = (body as { start: number }).start;
+    if (start % 12 === 0)
+      v.analyzed = Array.from(new Set([...(v.analyzed || []), start]));
+    v.status =
+      v.analyzed?.length === Math.ceil(v.duration / 12)
+        ? "Analyzed"
+        : "Analyzed selection";
+  } else if (path === "profile") d.profile = profile.parse(body);
+  else if (path === "local") d.videos.unshift(body as Video);
   else if (path.startsWith("rename/")) {
     d.videos.find((v) => v.id === path.slice(7))!.name = (
       body as { name: string }
@@ -203,6 +231,33 @@ export function updateDemo(data: Data, path: string, body: unknown) {
   } else if (path === "coach") {
     const clips = d.items.filter((i) => i.kind === "event");
     const matches = search(clips, b.question);
+    if (d.ai) {
+      const evidence = (matches.length ? matches : clips).slice(0, 10);
+      const { text } = await ask({
+        task: "coach",
+        question: b.question,
+        context: JSON.stringify({
+          instructions: d.profile.instructions,
+          plays: evidence.map((c) => [
+            c.start,
+            c.type,
+            c.observation,
+            c.advice,
+            c.player,
+            c.source,
+          ]),
+        }).slice(0, 10000),
+      });
+      d.items.push({
+        ...base,
+        kind: "chat",
+        source: "AI",
+        question: b.question,
+        text,
+        refs: evidence.map((c) => c.id),
+      });
+      return d;
+    }
     const card = d.items
       .filter((i) => i.kind === "card")
       .find((c) =>
@@ -221,9 +276,9 @@ export function updateDemo(data: Data, path: string, body: unknown) {
       question: b.question,
       refs: matches.map((c) => c.id),
       text:
-        matches[0]?.advice ||
+        (matches.length ? "Matching film notes · " + matches[0].advice : "") ||
         card?.answer ||
-        "Try asking about the drive, corner, trap or transition.",
+        "No matching notes. Tag a play or try another search.",
     });
   } else if (body === "delete") {
     const [type, key] = path.split("/");
@@ -232,26 +287,6 @@ export function updateDemo(data: Data, path: string, body: unknown) {
       type === "video" ? i.video !== key && i.kind !== "chat" : i.id !== key,
     );
     d.attempts = d.attempts.filter((a) => d.items.some((i) => i.id === a.item));
-  } else throw Error("Unknown demo action");
-  if (path.startsWith("video/") && body === "delete") {
-    const key = path.slice(6),
-      url = media.get(key);
-    if (url?.startsWith("blob:")) {
-      URL.revokeObjectURL(url);
-      media.delete(key);
-    }
-  }
+  } else throw Error("Unknown workspace action");
   return d;
-}
-export function persistDemo(d: Data) {
-  const items = d.items.filter((i) => !i.video || i.video === "drive");
-  localStorage.setItem(
-    storageKey,
-    JSON.stringify({
-      ...d,
-      videos: d.videos.filter((v) => v.id === "drive"),
-      items,
-      attempts: d.attempts.filter((a) => items.some((i) => i.id === a.item)),
-    }),
-  );
 }

@@ -5,12 +5,6 @@ test("authorized browser import uses private processing, library rename and dele
   await page.goto("/");
   const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).first().click();
-  await click("Get Started");
-  await page
-    .getByLabel("Email address")
-    .fill(crypto.randomUUID() + "@example.org");
-  await page.getByLabel("Password", { exact: true }).fill(crypto.randomUUID());
-  await click("Create account");
   await click("Upload Film");
   await click("Video link");
   const field = page.getByLabel("Authorized video URL");

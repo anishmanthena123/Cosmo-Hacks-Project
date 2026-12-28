@@ -11,26 +11,19 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: "npm start",
-      env: {
-        RENDER: "",
-        DATABASE_URL: "",
-        SUPABASE_URL: "",
-        SUPABASE_SERVICE_ROLE_KEY: "",
-        RESEND_API_KEY: "",
-        DATA_DIR: ".data-test",
-        PORT: "3147",
-        AI_URL: "",
-        AI_MODEL: "",
-        SECURE_COOKIE: "",
-        SMTP_HOST: "",
-        REQUIRE_EMAIL_VERIFICATION: "0",
-      },
-      url: "http://127.0.0.1:3147",
+      command: "node --import tsx tests/provider.ts",
+      url: "http://127.0.0.1:3148/api/health",
     },
     {
-      command: "node --import tsx tests/mail-server.ts --production",
-      url: "http://127.0.0.1:3148",
+      command: "npm start",
+      env: {
+        PORT: "3147",
+        RENDER: "true",
+        AI_URL: "",
+        AI_MODEL: "",
+        AI_KEY: "",
+      },
+      url: "http://127.0.0.1:3147/api/health",
     },
   ],
 });

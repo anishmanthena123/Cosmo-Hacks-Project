@@ -5,16 +5,14 @@ test("sample workspace stays local across navigation, playback and reload", asyn
   const requests: string[] = [];
   page.on("pageerror", (e) => requests.push(e.message));
   await page.route("**/api/**", (r) => {
-    requests.push(r.request().url());
+    if (!r.request().url().endsWith("/health"))
+      requests.push(r.request().url());
     return r.fulfill({ status: 404 });
   });
   await page.goto("/");
   const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).first().click();
-  await click("Try Demo");
-  await expect(page).toHaveURL(/\/demo$/);
-  requests.length = 0;
-  await page.locator(".film").first().click();
+  await click("Try Sample Film");
   await expect(page.locator(".overlay")).toContainText("Drive");
   await click("Replay");
   await expect
@@ -27,7 +25,7 @@ test("sample workspace stays local across navigation, playback and reload", asyn
   await click("Mark studied");
   await click("Upload Film");
   await page.getByLabel("Local video").setInputFiles("web/drive.mp4");
-  await click("Open in Film Room");
+  await click("Upload film");
   await expect(page.getByRole("heading", { name: /drive.mp4/ })).toBeVisible();
   await click("Flashcards");
   await click("Flip card");
@@ -42,14 +40,8 @@ test("sample workspace stays local across navigation, playback and reload", asyn
   await expect(page.getByText("Correct", { exact: true })).toBeVisible();
   await click("Next exercise");
   await page.reload();
-  await expect(page.locator(".film")).toHaveCount(1);
-  expect(
-    await page.evaluate(() =>
-      JSON.parse(localStorage.getItem("cosmo.demo.v1")!).attempts.map(
-        (a: { mode: string }) => a.mode,
-      ),
-    ),
-  ).toEqual(["film", "card", "quiz"]);
+  await expect(page.locator(".film")).toHaveCount(2);
+  await expect(page.getByText("100%", { exact: false }).first()).toBeVisible();
   await click("Scouting Reports");
   await page.locator(".report .evidence").first().click();
   await click("← Return to Scouting Reports");
@@ -76,12 +68,12 @@ test("sample workspace stays local across navigation, playback and reload", asyn
   ])
     await click(s);
   expect(requests).toEqual([]);
-  await click("Exit demo");
-  await expect(page.getByRole("button", { name: "Try Demo" })).toBeVisible();
 });
 test("mobile demo", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 780 });
-  await page.goto("/demo");
+  await page.goto("/");
+  await page.getByText("Try Sample Film").click();
+  await expect(page.locator("video")).toBeVisible();
   await page.getByLabel("Navigation").click();
   await page.locator("aside").getByText("Flashcards").click();
   await page.getByText("Flip card").click();
