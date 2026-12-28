@@ -12,6 +12,7 @@ export function identify(raw: string) {
     url.username ||
     url.password ||
     url.port ||
+    host.endsWith(".") ||
     !host.includes(".") ||
     /\.(local|internal|localhost|\d+)$/.test(host)
   )
@@ -52,8 +53,7 @@ export function identify(raw: string) {
   if (host === "dropbox.com") {
     if (!/^\/(s\/|scl\/fi\/)/.test(url.pathname))
       throw Error("Choose a Dropbox file, not a folder.");
-    url.searchParams.delete("dl");
-    url.searchParams.set("raw", "1");
+
     return { provider: "Dropbox", external: url.href };
   }
   return {

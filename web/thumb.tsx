@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { demo, media } from "./demo";
+import { media } from "./workspace";
 export function Thumb({
   id,
   at = 0,
@@ -36,7 +36,7 @@ export function Thumb({
           ?.drawImage(video, (400 - w) / 2, (225 - h) / 2, w, h);
         stop();
       };
-      video.src = demo ? media.get(id) || "" : "/api/video/" + id;
+      video.src = media.get(id) || "";
     });
     obs.observe(canvas);
     return () => {

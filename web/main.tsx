@@ -1,11 +1,5 @@
-import {
-  demo,
-  portable,
-  loadDemo,
-  persistDemo,
-  updateDemo,
-  storageKey,
-} from "./demo";
+import { update } from "./workspace";
+import { load, commit, addFilm, download, restore, clear } from "./storage";
 import { useEffect, useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -21,7 +15,6 @@ import {
   Settings,
   Menu,
   ArrowUpRight,
-  LogOut,
   Upload,
   LibraryBig,
   CirclePlay,
@@ -31,15 +24,7 @@ import {
 import "@fontsource-variable/inter";
 import "./style.css";
 import type { Data, Clip } from "../shared";
-import {
-  Auth,
-  api,
-  context,
-  Brand,
-  Evidence,
-  ProfileFields,
-  useApp,
-} from "./core";
+import { context, Brand, Evidence, ProfileFields, useApp } from "./core";
 import { Library } from "./library";
 import { UploadFilm } from "./import";
 import { Room, Filters } from "./film";
@@ -85,9 +70,8 @@ const icons = [
   Upload,
 ];
 function App() {
-  const [data, D] = useState<Data | null | undefined>(() =>
-      demo ? loadDemo() : undefined,
-    ),
+  const [data, D] = useState<Data>(),
+    [link, L] = useState(false),
     [page, G] = useState(location.pathname === "/settings" ? 9 : 0),
     [menu, M] = useState(false),
     [err, E] = useState(""),
@@ -97,64 +81,31 @@ function App() {
   const [collapsed, C] = useState(false),
     [reportTeam, RT] = useState(""),
     [back, Back] = useState<{ page: number; y: number }>();
-  const seq = useRef(0);
-  async function reload() {
-    if (demo) return;
-    if (import.meta.env.STATIC_DEMO) {
-      D(null);
-      return;
-    }
-    const n = ++seq.current;
-    try {
-      const d = await api("data");
-      if (n === seq.current) {
-        D(d);
-        E("");
-        if (location.pathname === "/")
-          history.replaceState(null, "", "/dashboard");
-      }
-    } catch (e) {
-      if (n === seq.current) {
-        E((e as Error).message === "Unauthorized" ? "" : (e as Error).message);
-        history.replaceState(null, "", "/");
-        G(0);
-        M(false);
-        Back(undefined);
-        RT("");
-        V("");
-        F(undefined);
-        D(null);
-      }
-    }
-  }
+  const busy = useRef(false),
+    latest = useRef(data);
+  latest.current = data;
   useEffect(() => {
-    reload();
+    load()
+      .then((d) => {
+        D({ ...d, ai: false });
+        fetch("/api/health", { credentials: "omit" })
+          .then((r) => r.json())
+          .then(({ ai }) => {
+            if (ai === true)
+              D((current) => current && { ...current, ai: true });
+          })
+          .catch(() => {});
+      })
+      .catch(() =>
+        E(
+          "Browser storage unavailable. Allow site data and reload to save film.",
+        ),
+      );
   }, []);
-  useEffect(() => {
-    if (
-      data?.videos.some((v) =>
-        ["Analyzing", "Queued", "Converting"].includes(v.status),
-      )
-    ) {
-      const t = setTimeout(reload, 1800);
-      return () => clearTimeout(t);
-    }
-  }, [data]);
-  if (data === undefined) return <center>Loading your film library…</center>;
-  if (!data)
-    return (
-      <Auth
-        initialError={err}
-        reload={async () => {
-          G(0);
-          await reload();
-          if (location.pathname === "/")
-            throw Error("Session unavailable. Allow cookies and try again.");
-        }}
-      />
-    );
+  if (!data) return <center>{err || "Opening your film library…"}</center>;
   function go(s: string, team = "") {
     if (s === "Scouting Reports") RT(team);
+    L(s === "Upload Film" && team === "link");
     Back(undefined);
     if (
       s === "Film Room" &&
@@ -163,12 +114,6 @@ function App() {
     )
       V(data.videos[0].id);
     G(pages.indexOf(s));
-    if (!demo)
-      history.replaceState(
-        null,
-        "",
-        s === "Profile" ? "/settings" : "/dashboard",
-      );
     M(false);
     window.scrollTo(0, 0);
   }
@@ -180,20 +125,23 @@ function App() {
   }
   async function save(path: string, body: unknown) {
     try {
-      if (demo && data) {
-        const next = updateDemo(data, path, body);
-        D(next);
-        try {
-          persistDemo(next);
-          E("");
-        } catch {
-          E("Storage unavailable. Changes will last only until refresh.");
-        }
+      if (!latest.current || busy.current) return false;
+      busy.current = true;
+      try {
+        const { file, ...metadata } =
+          path === "local"
+            ? (body as { file: File; id: string })
+            : { file: null, id: "" };
+        const next = await update(latest.current, path, file ? metadata : body);
+        if (file) await addFilm(next, metadata.id, file);
+        else await commit(next);
+        latest.current = { ...next, ai: latest.current.ai };
+        D(latest.current);
+        E("");
         return true;
+      } finally {
+        busy.current = false;
       }
-      await api(path, body);
-      await reload();
-      return true;
     } catch (e) {
       E((e as Error).message);
       return false;
@@ -254,30 +202,6 @@ function App() {
             })}
           </div>
         ))}
-        <button
-          title={demo ? (portable ? "Reset demo" : "Exit demo") : "Sign out"}
-          aria-label={
-            demo ? (portable ? "Reset demo" : "Exit demo") : "Sign out"
-          }
-          className="logout"
-          onClick={() => {
-            if (demo) {
-              if (!portable) location.assign("/");
-              else if (confirm("Reset all demo progress?")) {
-                localStorage.removeItem(storageKey);
-                location.reload();
-              }
-              return;
-            }
-            G(0);
-            save("logout", {});
-          }}
-        >
-          <LogOut />
-          <span>
-            {demo ? (portable ? "Reset demo" : "Exit demo") : "Sign out"}
-          </span>
-        </button>
       </aside>
       <main className="work">
         <header>
@@ -309,24 +233,6 @@ function App() {
           </button>
         )}
         <div className="content">
-          {demo && (
-            <div className="row">
-              <b className="eyebrow">
-                Demo · Sample AI analysis & fictional data
-              </b>
-              <small>Local progress · This browser only</small>
-              <button
-                onClick={() => {
-                  if (confirm("Reset all demo progress?")) {
-                    localStorage.removeItem(storageKey);
-                    location.reload();
-                  }
-                }}
-              >
-                Reset demo
-              </button>
-            </div>
-          )}
           <div className="split">
             <div>
               <div className="eyebrow">
@@ -351,8 +257,9 @@ function App() {
           {page === 0 && <Dashboard select={select} />}
           {page === 13 && (
             <UploadFilm
+              initialLink={link}
+              key={String(link)}
               select={(id) => {
-                reload();
                 select(id);
               }}
             />
@@ -384,7 +291,6 @@ function App() {
               ) : (
                 <UploadFilm
                   select={(id) => {
-                    reload();
                     select(id);
                   }}
                 />
@@ -410,7 +316,12 @@ function App() {
           {(page === 4 || page === 11) && (
             <Study key={page} quizzes={page === 11} />
           )}
-          {page === 12 && <Preferences settings />}
+          {page === 12 && (
+            <>
+              <Preferences settings />
+              <StoragePanel />
+            </>
+          )}
           {page === 5 && <Coach />}
           {page === 6 && <Plan />}
           {page === 7 && (
@@ -427,14 +338,49 @@ function App() {
   );
 }
 function Dashboard({ select }: { select: (id: string) => void }) {
-  const { data, go, clips } = useApp(),
+  const { data, go, clips, save } = useApp(),
     { score, metrics, recommended, missed } = useProgress(),
     p = data.profile;
   return (
     <>
-      {!data.videos.length && !data.items.length ? (
-        <Library compact select={select} />
-      ) : null}
+      <section className="panel">
+        {!data.videos.length && (
+          <>
+            <h3>Start with a game</h3>
+            <p>
+              Add a recording you can use, tag a play and turn it into a
+              scouting report or a freeze-frame quiz. Files and study progress
+              stay in this browser. Anyone using this browser profile can view
+              them.
+            </p>
+          </>
+        )}
+        <div className="row">
+          <button onClick={() => go("Upload Film", "link")}>
+            Import Video Link
+          </button>
+          <button
+            onClick={async () => {
+              if (
+                data.videos.some((v) => v.id === "drive") ||
+                (await save("sample", {}))
+              )
+                select("drive");
+            }}
+          >
+            Try Sample Film
+          </button>
+          <button onClick={() => go("Scouting Reports")}>View reports</button>
+          <button onClick={() => go("Flashcards")}>Study flashcards</button>
+          <button onClick={() => go("Interactive Video Quizzes")}>
+            Video quizzes
+          </button>
+        </div>
+        <small>
+          Sample film is an original animated drill with fictional teams.
+          Settings includes backups and data removal.
+        </small>
+      </section>
       {(!!p.opponent || !!data.videos.length) && (
         <div className="hero">
           <div>
@@ -540,7 +486,14 @@ function Preferences({ settings = false }: { settings?: boolean }) {
           ? "Set coaching preferences for your study sessions."
           : "All profile fields are optional."}
       </p>
-      {!settings && <ProfileFields p={p} set={P} />}
+      {settings ? (
+        <details>
+          <summary>Optional athlete profile</summary>
+          <ProfileFields p={p} set={P} />
+        </details>
+      ) : (
+        <ProfileFields p={p} set={P} />
+      )}
       {settings && (
         <label>
           Coach instructions
@@ -555,13 +508,68 @@ function Preferences({ settings = false }: { settings?: boolean }) {
       </button>
       <p>
         Multimodal provider ·{" "}
-        {demo
-          ? "Sample answers only"
-          : data.ai
-            ? "Configured"
-            : "Offline. Set AI_URL and AI_MODEL on the server."}
+        {data.ai
+          ? "Configured"
+          : "Offline. Configure AI_URL, AI_MODEL and AI_KEY on the server."}
       </p>
     </form>
+  );
+}
+function StoragePanel() {
+  const { data, error } = useApp();
+  return (
+    <section className="panel">
+      <h3>Browser storage</h3>
+      <p>
+        Backups include your profile, film, reports, notes, game plans and study
+        history. Keep the file private. Import replaces this browser’s library.
+        Export before clearing site data.
+      </p>
+      <div className="row">
+        <button onClick={() => download(data)}>Export backup</button>
+        <label>
+          Import backup
+          <input
+            type="file"
+            accept=".cosmo"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (
+                !file ||
+                !confirm("Replace this browser’s workspace with the backup?")
+              )
+                return;
+              try {
+                await restore(file);
+                location.reload();
+              } catch {
+                error(
+                  "Could not restore. Check the backup and available storage.",
+                );
+              }
+            }}
+          />
+        </label>
+        <button
+          onClick={async () => {
+            if (
+              confirm(
+                "Permanently clear this browser’s film, profile and study history?",
+              )
+            )
+              try {
+                await clear();
+                location.reload();
+              } catch {
+                error("Could not clear data. Refresh and retry.");
+              }
+          }}
+        >
+          Clear saved data
+        </button>
+      </div>
+    </section>
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);

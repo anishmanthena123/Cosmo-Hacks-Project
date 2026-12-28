@@ -149,22 +149,6 @@ aside > small {
   vertical-align: middle;
   margin-right: 10px;
 }
-.auth {
-  display: grid;
-  grid-template-columns: 53% 47%;
-  min-height: 100dvh;
-}
-.poster {
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  overflow: hidden;
-  background:
-    radial-gradient(ellipse at 53% 34%, #103581, transparent 58%), #080f20;
-  padding: 5vh 5vw;
-  border-right: 1px solid #203154;
-}
-.poster:before,
 .hero:before {
   content: "";
   position: absolute;
@@ -174,26 +158,6 @@ aside > small {
     linear-gradient(#7ab0ff0b 1px, transparent 1px),
     linear-gradient(90deg, #7ab0ff0b 1px, transparent 1px);
   background-size: 45px 45px;
-}
-.art {
-  flex: 1;
-  min-height: 270px;
-  background: url(ball.svg) center/contain no-repeat;
-  margin: -1vh -6vw;
-}
-.pitch {
-  z-index: 1;
-}
-.pitch h1 {
-  font-size: clamp(34px, 4.1vw, 76px);
-  letter-spacing: -0.06em;
-  line-height: 1.06;
-  margin: 18px 0;
-}
-.pitch p {
-  font-size: 16px;
-  max-width: 440px;
-  color: #bac6dd;
 }
 footer {
   display: flex;
@@ -207,42 +171,6 @@ footer i {
   width: 30px;
   height: 1px;
   background: #334463;
-}
-.entry {
-  display: grid;
-  place-items: center;
-  padding: 38px;
-}
-.entry > .brand {
-  display: none;
-}
-.entry form {
-  width: min(398px, 100%);
-}
-.entry h2 {
-  margin: 14px 0 10px;
-}
-.entry p {
-  margin-bottom: 32px;
-  font-size: 15px;
-}
-.entry input {
-  padding: 14px;
-  background: #12151c;
-}
-.entry button.primary {
-  width: 100%;
-  margin: 12px 0 22px;
-  padding: 14px;
-}
-.entry label {
-  margin: 18px 0;
-}
-.entry .grid label {
-  margin: 0;
-}
-.entry center {
-  font-size: 13px;
 }
 aside {
   position: fixed;
@@ -276,9 +204,6 @@ aside button {
 .selected {
   color: #77abff;
   background: #182b4e;
-}
-.logout {
-  margin-top: auto;
 }
 .work {
   margin-left: 248px;
@@ -533,36 +458,11 @@ video {
   .metrics {
     margin-bottom: 12px;
   }
-  .auth {
-    grid-template-columns: 46% 54%;
-  }
-  .poster {
-    padding: 5vh 3vw;
-  }
   footer {
     display: none;
   }
 }
 @media (max-width: 700px) {
-  .auth {
-    display: block;
-  }
-  .poster {
-    display: none;
-  }
-  .entry {
-    display: block;
-    padding: 32px 6vw;
-    background: radial-gradient(ellipse at top right, #112753, transparent 52%);
-    min-height: 100dvh;
-  }
-  .entry > .brand {
-    display: flex;
-    margin-bottom: 11vh;
-  }
-  .entry form {
-    margin: auto;
-  }
   .grid {
     display: block;
   }
@@ -606,43 +506,6 @@ video {
   .row button {
     padding: 10px;
   }
-  .entry input {
-    padding: 11px;
-  }
-  .entry .grid label {
-    margin-bottom: 9px;
-  }
-}
-.password {
-  position: relative;
-}
-.entry .password label {
-  margin-bottom: 7px;
-}
-.entry .password input {
-  padding-right: 50px;
-}
-.password button {
-  position: absolute;
-  right: 4px;
-  bottom: 2px;
-  border: 0;
-  background: transparent;
-  color: #adbcd5;
-  padding: 13px;
-}
-.entry .forgot {
-  display: block;
-  margin: 8px 0 0 auto;
-  font-size: 13px;
-}
-.entry [role="alert"] {
-  margin: 12px 0;
-  overflow-wrap: anywhere;
-}
-.entry button:disabled {
-  cursor: wait;
-  opacity: 0.7;
 }
 
 /* Workspace foundations */
@@ -705,7 +568,6 @@ aside small {
   text-transform: uppercase;
 }
 .eyebrow:before,
-.poster:before,
 .hero:before {
   display: none;
 }
@@ -743,8 +605,7 @@ article,
 .hero,
 .rail,
 .deck,
-.studio form,
-.product {
+.studio form {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 9px;
@@ -782,9 +643,6 @@ aside > button.primary {
 aside button svg {
   width: 16px;
   height: 16px;
-}
-aside .logout {
-  padding-top: 19px;
 }
 header {
   height: 60px;
@@ -1039,51 +897,6 @@ progress {
     transition: none !important;
   }
 }
-.auth {
-  background: #0d1014;
-}
-.poster {
-  background: #121720;
-  border-color: var(--line);
-  justify-content: center;
-  gap: 28px;
-}
-.poster .pitch {
-  margin-top: 3vh;
-}
-.start {
-  align-self: flex-start;
-}
-.product {
-  padding: 18px;
-  background: #191f28;
-  max-width: 570px;
-}
-.product article {
-  margin: 0;
-  padding: 18px;
-}
-.product details {
-  padding: 8px 12px;
-  margin: 0;
-  color: #98c1ff;
-}
-.product h3 {
-  font-size: 20px;
-  margin: 12px 0 18px;
-}
-.entry form {
-  max-width: 380px;
-}
-.entry button.primary[type="button"] {
-  background: #192e4f;
-  color: #b2d2ff;
-  border: 1px solid #345a94;
-  margin-bottom: 6px;
-}
-.entry small {
-  margin-bottom: 16px;
-}
 @media (min-width: 951px) {
   .work {
     margin-left: 238px;
@@ -1137,36 +950,6 @@ progress {
   }
 }
 @media (max-width: 700px) {
-  .auth {
-    display: flex;
-    flex-direction: column;
-  }
-  .poster {
-    display: flex;
-    padding: 24px 6vw;
-    gap: 12px;
-  }
-  .poster .pitch {
-    margin: 0;
-  }
-  .poster .pitch p {
-    margin-bottom: 0;
-    font-size: 14px;
-  }
-  .poster .pitch h1 {
-    font-size: 32px;
-    margin: 10px 0;
-  }
-  .poster .eyebrow,
-  .entry > .brand,
-  .product {
-    display: none;
-  }
-  .entry {
-    background: none;
-    padding: 24px 6vw;
-    min-height: 0;
-  }
   .hero {
     padding: 16px;
     gap: 8px;

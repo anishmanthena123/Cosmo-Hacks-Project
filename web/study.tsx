@@ -1,4 +1,3 @@
-import { demo } from "./demo";
 import { useRef, useState, useEffect } from "react";
 import { useApp, Select, Evidence, Field, Remove, stamp } from "./core";
 import type { Clip, Attempt } from "../shared";
@@ -69,14 +68,13 @@ export function Study({
     .filter(
       (i) =>
         (!player ||
-          (demo &&
-            items.some(
-              (r) =>
-                r.kind === "player" &&
-                r.team === i.team &&
-                r.number === player &&
-                r.position === i.position,
-            ))) &&
+          items.some(
+            (r) =>
+              r.kind === "player" &&
+              r.team === i.team &&
+              r.number === player &&
+              r.position === i.position,
+          )) &&
         (team === "All teams" || team === i.team) &&
         (position === "All positions" || i.position === position),
     );

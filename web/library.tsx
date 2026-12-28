@@ -115,11 +115,6 @@ export function Library({
               </button>
               {!compact && (
                 <div className="row">
-                  {(failed || (v.status === "Manual review" && data.ai)) && (
-                    <button onClick={() => save("video/" + v.id, {})}>
-                      Retry
-                    </button>
-                  )}
                   {!v.own && (
                     <button onClick={() => go("Scouting Reports", v.team)}>
                       Report ↗
