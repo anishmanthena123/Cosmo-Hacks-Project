@@ -21,7 +21,7 @@ test("private film to scout, card and timed quiz", async ({
   await expect(page.getByText("Your dashboard")).toBeVisible();
   await page.reload();
   await expect(page.getByText("Your dashboard")).toBeVisible();
-  await click("Profile Settings");
+  await click("Profile");
   await click("Save profile");
   await expect(button("Saved")).toBeVisible();
   for (const [k, v] of Object.entries({
@@ -33,7 +33,7 @@ test("private film to scout, card and timed quiz", async ({
     await fill(k, v);
   await click("Save profile");
   await expect(button("Saved")).toBeVisible();
-  await click("Dashboard");
+  await click("Overview");
   await expect(page.getByText("Welcome back, Alex")).toBeVisible();
   await page.screenshot({ path: ".data-test/home.png" });
   await click("Film Room");
@@ -80,12 +80,12 @@ test("private film to scout, card and timed quiz", async ({
   await expect(page.getByText("Screen · 1 / 1")).toBeVisible();
   await page.locator(".evidence").first().click();
   await expect(video).toBeVisible();
-  await click("Study Center");
+  await click("Flashcards");
   await click("Flip card");
   await click("Easy");
   await expect(page.getByText("Session complete")).toBeVisible();
   await page.reload();
-  await page.locator("aside").getByText("Study Center").click();
+  await page.locator("aside").getByText("Flashcards").click();
   await expect(page.getByText("Early practice")).toBeVisible();
   await page.getByLabel("Study mode").selectOption("Video quizzes");
   await click("Play clip");

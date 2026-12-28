@@ -106,6 +106,7 @@ test("Vercel sends API paths to the persistent backend and only UI paths to HTML
       source: "/api/:path*",
       destination: "https://api.example.org/api/:path*",
     },
+    { source: "/demo", destination: "/index.html" },
     { source: "/dashboard", destination: "/index.html" },
     { source: "/settings", destination: "/index.html" },
   ]);

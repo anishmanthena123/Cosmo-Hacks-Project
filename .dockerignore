@@ -1,0 +1,16 @@
+**
+!Dockerfile
+!package.json
+!package-lock.json
+!auth.ts
+!database.ts
+!media.ts
+!server.ts
+!shared.ts
+!storage.ts
+!migrations/
+!migrations/*.sql
+
+!tsconfig.json
+!web/
+!web/**

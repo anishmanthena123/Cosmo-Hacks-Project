@@ -11,3 +11,4 @@ playwright-report/
 *.webm
 
 .vercel/
+!web/drive.mp4

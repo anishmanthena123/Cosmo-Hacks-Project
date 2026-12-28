@@ -13,6 +13,11 @@ export default defineConfig({
     {
       command: "npm start",
       env: {
+        RENDER: "",
+        DATABASE_URL: "",
+        SUPABASE_URL: "",
+        SUPABASE_SERVICE_ROLE_KEY: "",
+        RESEND_API_KEY: "",
         DATA_DIR: ".data-test",
         PORT: "3147",
         AI_URL: "",

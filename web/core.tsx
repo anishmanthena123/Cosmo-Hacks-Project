@@ -1,3 +1,4 @@
+import { Thumb } from "./thumb";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import {
   Eye,
@@ -28,7 +29,7 @@ export async function api(path: string, body?: unknown) {
     (res.ok && !res.headers.get("content-type")?.includes("application/json"))
   )
     throw Error(
-      "The application API is unavailable. Check the deployment’s API routing.",
+      "Account services are offline. Try Demo to explore without signing in.",
     );
   if (res.status === 401 && path === "data") throw Error("Unauthorized");
   if (!res.ok) {
@@ -44,7 +45,7 @@ export async function api(path: string, body?: unknown) {
 export const context = createContext<{
   data: Data;
   clips: Clip[];
-  go: (page: string) => void;
+  go: (page: string, team?: string) => void;
   open: (c: Clip) => void;
   save: (path: string, body: unknown) => Promise<boolean>;
   error: (s: string) => void;
@@ -116,7 +117,7 @@ export function Evidence({ list }: { list: Clip[] }) {
     <>
       {list.map((c) => (
         <button key={c.id} className="evidence" onClick={() => open(c)}>
-          <Play />
+          <Thumb id={c.video} at={c.start} />
           <span>
             {c.type} {c.player && "#" + c.player}
             <small>
@@ -165,6 +166,8 @@ export function ProfileFields({
                 value={p[key]}
                 list={[
                   "",
+                  "Guard",
+                  "Wing",
                   "Point guard",
                   "Shooting guard",
                   "Small forward",
@@ -221,7 +224,7 @@ export function Auth({
   }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || import.meta.env.STATIC_DEMO) return;
     setBusy(true);
     setError("");
     notify("");
@@ -264,7 +267,7 @@ export function Auth({
     <main className="auth">
       <section className="poster">
         <Brand />
-        <div className="art" />
+
         <div className="pitch">
           <b className="eyebrow">BASKETBALL INTELLIGENCE</b>
           <h1>
@@ -273,9 +276,34 @@ export function Auth({
             <em>Learn from it.</em>
           </h1>
           <p>
-            Turn game footage into scouting reports, interactive quizzes and a
-            sharper game plan.
+            Review tagged plays on your own footage. Follow timestamps from
+            scouting reports, then practice the next read with video quizzes.
           </p>
+        </div>
+        {!import.meta.env.STATIC_DEMO && (
+          <button
+            className="start"
+            onClick={() => {
+              change("register");
+              document.querySelector(".entry")?.scrollIntoView();
+            }}
+          >
+            Get Started <ArrowRight />
+          </button>
+        )}
+        <div className="product">
+          <div className="split">
+            <b>Study Center</b>
+            <small>Sample flashcard</small>
+          </div>
+          <article>
+            <small>Harbor Hawks · Wing</small>
+            <h3>Where does #24 wait when help comes?</h3>
+            <details>
+              <summary>Reveal answer</summary>In the deep right corner. Close
+              out under control and take away the three.
+            </details>
+          </article>
         </div>
         <footer>
           01 &nbsp; / &nbsp; FILM ROOM <i /> 02 &nbsp; / &nbsp; STUDY <i /> 03
@@ -287,120 +315,146 @@ export function Auth({
         <form onSubmit={submit} aria-busy={busy}>
           <div className="eyebrow">ATHLETE PORTAL</div>
           <h2>{headings[mode]}</h2>
-          <p role="status">
-            {message ||
-              {
-                login: "Sign in to continue your film study.",
-                register: "Start your personal film room.",
-                forgot: "Enter your email to request a reset code.",
-                reset: "Enter your reset code and new password.",
-                verify: "Enter the code from your email.",
-              }[mode]}
-          </p>
-          <Field title="Email address">
-            <input
-              autoComplete="email"
-              type="email"
-              name="email"
-              required
-              maxLength={254}
-              placeholder="you@team.com"
-              readOnly={needsCode}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </Field>
-          {needsCode && (
-            <Field title="Email code">
-              <input
-                name="code"
-                required
-                autoComplete="one-time-code"
-                maxLength={16}
-                minLength={16}
-                value={code}
-                onChange={(e) => setCode(e.target.value.trim())}
-              />
-            </Field>
-          )}
-          {mode !== "forgot" && mode !== "verify" && (
-            <div className="password">
-              <label htmlFor="password">
-                {mode === "reset" ? "New password" : "Password"}
-              </label>
-              <input
-                id="password"
-                name="password"
-                type={show ? "text" : "password"}
-                autoComplete={
-                  mode === "login" ? "current-password" : "new-password"
-                }
-                required
-                minLength={8}
-                maxLength={200}
-                placeholder="At least 8 characters"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-              <button
-                type="button"
-                aria-label={show ? "Hide password" : "Show password"}
-                onClick={() => toggle(!show)}
-              >
-                {show ? <EyeOff /> : <Eye />}
-              </button>
-            </div>
-          )}
           {mode === "login" && (
-            <button
-              type="button"
-              disabled={busy}
-              className="link forgot"
-              onClick={() => change("forgot")}
-            >
-              Forgot password?
-            </button>
-          )}
-          {(err || initialError) && <p role="alert">{err || initialError}</p>}
-          <button className="primary" disabled={busy}>
-            {busy
-              ? "Please wait…"
-              : {
-                  login: "Sign in",
-                  register: "Create account",
-                  verify: "Verify email",
-                  forgot: "Send reset code",
-                  reset: "Update password",
-                }[mode]}
-            <ArrowRight />
-          </button>
-          <center>
-            {mode === "login"
-              ? "New to Cosmo IQ?"
-              : mode === "register"
-                ? "Already have an account?"
-                : ""}{" "}
-            <button
-              type="button"
-              disabled={busy}
-              className="link"
-              onClick={() => change(mode === "login" ? "register" : "login")}
-            >
-              {mode === "login" ? "Create account" : "Sign in"}
-            </button>
-            {needsCode && (
+            <>
               <button
+                className="primary"
                 type="button"
-                className="link"
-                disabled={busy}
-                onClick={() =>
-                  change(mode === "verify" ? "register" : "forgot")
-                }
+                onClick={() => location.assign("/demo")}
               >
-                Request another code
+                <Play />
+                Try Demo
               </button>
-            )}
-          </center>
+              <small>No account needed · Sample data</small>
+            </>
+          )}
+          {import.meta.env.STATIC_DEMO ? (
+            <p role="status">
+              This preview is demo only. Sign-in requires a connected account
+              service.
+            </p>
+          ) : (
+            <>
+              <p role="status">
+                {message ||
+                  {
+                    login: "Sign in to continue your film study.",
+                    register: "Start your personal film room.",
+                    forgot: "Enter your email to request a reset code.",
+                    reset: "Enter your reset code and new password.",
+                    verify: "Enter the code from your email.",
+                  }[mode]}
+              </p>
+              <Field title="Email address">
+                <input
+                  autoComplete="email"
+                  type="email"
+                  name="email"
+                  required
+                  maxLength={254}
+                  placeholder="you@team.com"
+                  readOnly={needsCode}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </Field>
+              {needsCode && (
+                <Field title="Email code">
+                  <input
+                    name="code"
+                    required
+                    autoComplete="one-time-code"
+                    maxLength={16}
+                    minLength={16}
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.trim())}
+                  />
+                </Field>
+              )}
+              {mode !== "forgot" && mode !== "verify" && (
+                <div className="password">
+                  <label htmlFor="password">
+                    {mode === "reset" ? "New password" : "Password"}
+                  </label>
+                  <input
+                    id="password"
+                    name="password"
+                    type={show ? "text" : "password"}
+                    autoComplete={
+                      mode === "login" ? "current-password" : "new-password"
+                    }
+                    required
+                    minLength={8}
+                    maxLength={200}
+                    placeholder="At least 8 characters"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    aria-label={show ? "Hide password" : "Show password"}
+                    onClick={() => toggle(!show)}
+                  >
+                    {show ? <EyeOff /> : <Eye />}
+                  </button>
+                </div>
+              )}
+              {mode === "login" && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="link forgot"
+                  onClick={() => change("forgot")}
+                >
+                  Forgot password?
+                </button>
+              )}
+              {(err || initialError) && (
+                <p role="alert">{err || initialError}</p>
+              )}
+              <button className="primary" disabled={busy}>
+                {busy
+                  ? "Please wait…"
+                  : {
+                      login: "Sign in",
+                      register: "Create account",
+                      verify: "Verify email",
+                      forgot: "Send reset code",
+                      reset: "Update password",
+                    }[mode]}
+                <ArrowRight />
+              </button>
+              <center>
+                {mode === "login"
+                  ? "New to Cosmo IQ?"
+                  : mode === "register"
+                    ? "Already have an account?"
+                    : ""}{" "}
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="link"
+                  onClick={() =>
+                    change(mode === "login" ? "register" : "login")
+                  }
+                >
+                  {mode === "login" ? "Create account" : "Sign in"}
+                </button>
+                {needsCode && (
+                  <button
+                    type="button"
+                    className="link"
+                    disabled={busy}
+                    onClick={() =>
+                      change(mode === "verify" ? "register" : "forgot")
+                    }
+                  >
+                    Request another code
+                  </button>
+                )}
+              </center>
+            </>
+          )}
         </form>
       </section>
     </main>

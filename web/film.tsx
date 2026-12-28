@@ -1,11 +1,6 @@
+import { demo, media } from "./demo";
 import { useState, useRef, useEffect, type RefObject } from "react";
-import {
-  Upload,
-  Bookmark,
-  ChevronLeft,
-  ChevronRight,
-  Maximize,
-} from "lucide-react";
+import { Bookmark, ChevronLeft, ChevronRight, Maximize } from "lucide-react";
 import {
   interpolate,
   shapes,
@@ -104,13 +99,17 @@ export function Player({
   }, [video]);
   return (
     <div className="screen">
-      <div className="picture">
+      <div
+        className="picture"
+        style={{ "--ratio": v.width / v.height } as React.CSSProperties}
+      >
         <video
           ref={video}
           playsInline
           controls
           controlsList="nofullscreen"
-          src={"/api/video/" + v.id}
+          preload="metadata"
+          src={demo ? media.get(v.id) : "/api/video/" + v.id}
         />
         <Overlay marks={marks} time={time} />
         {draw && (
@@ -138,84 +137,6 @@ export function Player({
         <Maximize />
       </button>
     </div>
-  );
-}
-export function UploadFilm({ select }: { select: (s: string) => void }) {
-  const { data, error } = useApp(),
-    [own, O] = useState("Opponent"),
-    [percent, P] = useState(-1),
-    [file, F] = useState<File>(),
-    [team, S] = useState(data.profile.opponent);
-  return (
-    <form
-      className="panel"
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => {
-        e.preventDefault();
-        F(e.dataTransfer.files[0]);
-      }}
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!file) return error("Choose a video first");
-        const form = new FormData(e.currentTarget);
-        form.set("film", file);
-        form.set("own", own === "Opponent" ? "0" : "1");
-        const x = new XMLHttpRequest();
-        x.open("POST", "/api/upload");
-        x.setRequestHeader("X-Cosmo", "1");
-        P(0);
-        x.upload.onprogress = (e) => P(Math.floor((e.loaded / e.total) * 100));
-        x.onloadend = () => {
-          P(-1);
-          if (x.status === 200) {
-            F(undefined);
-            select(JSON.parse(x.responseText));
-          } else error(x.responseText || "Upload failed");
-        };
-        x.send(form);
-      }}
-    >
-      <h3>Upload game film</h3>
-      <label className="drop">
-        <Upload />
-        {file?.name || "Drop footage here or browse"}
-        <small>MP4, MOV or WebM · 1 GB max</small>
-        <input
-          type="file"
-          accept="video/*"
-          onChange={(e) => F(e.target.files?.[0])}
-        />
-      </label>
-      <div className="row">
-        <Select
-          title="Side"
-          list={["Opponent", "My team"]}
-          value={own}
-          onChange={(s) => {
-            O(s);
-            S(s === "Opponent" ? data.profile.opponent : data.profile.team);
-          }}
-        />
-        <input
-          required
-          aria-label="Team"
-          placeholder={own === "Opponent" ? "Opponent name" : "Team name"}
-          name="team"
-          value={team}
-          onChange={(e) => S(e.target.value)}
-        />
-        <input placeholder="Game / date" name="game" aria-label="Game" />
-      </div>
-      <p>
-        Only upload footage you have permission to process.{" "}
-        {data.ai
-          ? "Sampled frames go to your configured AI provider."
-          : "AI offline · tag plays manually."}
-      </p>
-      <button className="primary" disabled={percent >= 0}>
-        {percent < 0 ? "Upload film" : percent + "% uploaded"}
-      </button>
-    </form>
   );
 }
 export function Filters({ list }: { list: Clip[] }) {
@@ -280,6 +201,8 @@ export function Room({ v, focus }: { v: Video; focus?: Clip }) {
     video = useRef<HTMLVideoElement>(null),
     [time, T] = useState(0),
     [draft, D] = useState<Play & { id?: string }>(),
+    [hidden, H] = useState<string[]>([]),
+    [phase, Phase] = useState("All plays"),
     [filter, F] = useState("All"),
     [note, N] = useState(""),
     [drawing, A] = useState(false),
@@ -336,146 +259,205 @@ export function Room({ v, focus }: { v: Video; focus?: Clip }) {
     B(undefined);
   }
   return (
-    <section className="panel">
-      <h3>
-        {v.name} · {stamp(time)}
-      </h3>
-      <p>
-        {v.width} × {v.height} · {v.fps.toFixed(1)} fps · {stamp(v.duration)} ·{" "}
-        {v.status}
-      </p>
-      <Player
-        video={video}
-        v={v}
-        tick={tick}
-        marks={(draft?.marks || plays.flatMap((p) => p.marks)).filter(
-          (m) => filter === "All" || filter === m.shape,
-        )}
-        draw={
-          drawing && draft
-            ? (x, y) => {
-                if (time < draft.start || time > draft.end)
-                  return error("Seek within this clip first.");
-                if (
-                  ["Moving highlight", "Run", "Pass"].includes(shape) &&
-                  !point
-                ) {
-                  B([x, y]);
-                  return;
+    <section className="studio">
+      <div className="deck">
+        <h3>
+          {v.name} · {stamp(time)}
+        </h3>
+        <p>
+          {v.width} × {v.height} · {v.fps.toFixed(1)} fps · {stamp(v.duration)}{" "}
+          · {v.status} {v.status === "Analyzing" && v.progress + "%"}
+        </p>
+        <Player
+          video={video}
+          v={v}
+          tick={tick}
+          marks={(draft?.marks || plays.flatMap((p) => p.marks)).filter(
+            (m) =>
+              !hidden.includes(m.shape) &&
+              (filter === "All" || filter === m.shape),
+          )}
+          draw={
+            drawing && draft
+              ? (x, y) => {
+                  if (time < draft.start || time > draft.end)
+                    return error("Seek within this clip first.");
+                  if (
+                    ["Moving highlight", "Run", "Pass"].includes(shape) &&
+                    !point
+                  ) {
+                    B([x, y]);
+                    return;
+                  }
+                  D({
+                    ...draft,
+                    marks: [
+                      ...draft.marks,
+                      {
+                        shape,
+                        label,
+                        x: point?.[0] ?? x,
+                        y: point?.[1] ?? y,
+                        x2: x,
+                        y2: y,
+                        at: time,
+                        until: Math.min(time + 1.5, draft.end),
+                      },
+                    ],
+                  });
+                  B(undefined);
+                  A(false);
                 }
-                D({
-                  ...draft,
-                  marks: [
-                    ...draft.marks,
-                    {
-                      shape,
-                      label,
-                      x: point?.[0] ?? x,
-                      y: point?.[1] ?? y,
-                      x2: x,
-                      y2: y,
-                      at: time,
-                      until: Math.min(time + 1.5, draft.end),
-                    },
-                  ],
-                });
-                B(undefined);
-                A(false);
-              }
-            : undefined
-        }
-      />
-      <div className="track">
-        {plays.map((p) => (
-          <button
-            key={p.id}
-            title={p.type}
-            style={{
-              left: (p.start / v.duration) * 100 + "%",
-              background:
-                p.phase.includes("Defense") || p.phase.includes("defense")
-                  ? "#fc8560"
-                  : "#478fff",
-            }}
-            onClick={() => seek(p.start)}
-          />
-        ))}
-      </div>
-      <div className="row">
-        <button
-          onClick={() =>
-            seek(plays.filter((p) => p.start < time - 0.1).at(-1)?.start || 0)
+              : undefined
           }
-        >
-          <ChevronLeft />
-          Play
-        </button>
-        {[-1, 1].map((i) => (
-          <button key={i} onClick={() => seek(time + i / v.fps)}>
-            {i > 0 ? "+" : ""}
-            {i} frame
-          </button>
-        ))}
-        <button
-          onClick={() =>
-            seek(plays.find((p) => p.start > time + 0.1)?.start ?? v.duration)
-          }
-        >
-          Play
-          <ChevronRight />
-        </button>
-        <select
-          aria-label="Playback speed"
-          defaultValue="1"
-          onChange={(e) => (video.current!.playbackRate = +e.target.value)}
-        >
-          {[0.25, 0.5, 0.75, 1, 1.5, 2].map((x) => (
-            <option value={x} key={x}>
-              {x}×
-            </option>
-          ))}
-        </select>
-        <Select
-          title="Overlays"
-          value={filter}
-          list={["All", "Off", ...shapes]}
-          onChange={F}
         />
-        <button className="primary" onClick={() => edit()}>
-          Tag play
-        </button>
-      </div>
-      {active && !draft && (
-        <article>
-          <h3>
-            {active.type} · {active.source}
-          </h3>
-          {active.observation}
-          <p>Coach cue · {active.advice}</p>
+        <input
+          aria-label="Playhead"
+          type="range"
+          min={0}
+          max={v.duration}
+          step={0.01}
+          value={time}
+          onChange={(e) => seek(Number(e.target.value))}
+        />
+        <div className="track">
+          {plays.map((p) => (
+            <button
+              key={p.id}
+              title={p.type}
+              style={{
+                left: (p.start / v.duration) * 100 + "%",
+                background:
+                  p.phase.includes("Defense") || p.phase.includes("defense")
+                    ? "#fc8560"
+                    : "#478fff",
+              }}
+              onClick={() => seek(p.start)}
+            />
+          ))}
+        </div>
+        <div className="row">
+          <button
+            onClick={() =>
+              seek(plays.filter((p) => p.start < time - 0.1).at(-1)?.start || 0)
+            }
+          >
+            <ChevronLeft />
+            Previous
+          </button>
+          {[-1, 1].map((i) => (
+            <button key={i} onClick={() => seek(time + i / v.fps)}>
+              {i > 0 ? "+" : ""}
+              {i} frame
+            </button>
+          ))}
+          <button
+            onClick={() =>
+              seek(plays.find((p) => p.start > time + 0.1)?.start ?? v.duration)
+            }
+          >
+            Next
+            <ChevronRight />
+          </button>
+          <select
+            aria-label="Playback speed"
+            defaultValue="1"
+            onChange={(e) => (video.current!.playbackRate = +e.target.value)}
+          >
+            {[0.25, 0.5, 0.75, 1, 1.5, 2].map((x) => (
+              <option value={x} key={x}>
+                {x}×
+              </option>
+            ))}
+          </select>
+          <Select
+            title="Overlays"
+            value={filter}
+            list={["All", "Off", ...shapes]}
+            onChange={F}
+          />
+          <button className="primary" onClick={() => edit()}>
+            Tag play
+          </button>
+        </div>
+        <details>
+          <summary>Annotation layers</summary>
           <div className="row">
-            <button onClick={() => seek(active.start, true)}>Replay</button>
-            <button onClick={() => edit(active)}>Edit & annotate</button>
-            <button
-              onClick={() => save("review", { id: active.id, mode: "film" })}
-            >
-              Mark studied
-            </button>
-            <button
-              onClick={() =>
-                save("item", {
-                  kind: "note",
-                  video: v.id,
-                  start: active.start,
-                  text: "Saved clip · " + active.type,
-                })
-              }
-            >
-              Save clip
-            </button>
-            <Remove id={active.id} />
+            {shapes.map((shape) => (
+              <label key={shape}>
+                <input
+                  type="checkbox"
+                  checked={!hidden.includes(shape)}
+                  onChange={() =>
+                    H(
+                      hidden.includes(shape)
+                        ? hidden.filter((s) => s !== shape)
+                        : [...hidden, shape],
+                    )
+                  }
+                />
+                {shape}
+              </label>
+            ))}
           </div>
-        </article>
-      )}
+        </details>
+      </div>
+      <div className="rail">
+        <h3>Play breakdown</h3>
+        <Select
+          title="Filter events"
+          list={["All plays", ...new Set(plays.map((p) => p.phase))]}
+          value={phase}
+          onChange={Phase}
+        />
+        {plays
+          .filter((c) => phase === "All plays" || c.phase === phase)
+          .map((c) => (
+            <button
+              className={active === c ? "selected cue" : "cue"}
+              key={c.id}
+              onClick={() => seek(c.start)}
+            >
+              {stamp(c.start)} · {c.type}
+            </button>
+          ))}
+        {!plays.length && <p>Tag a play to add an observation or a quiz.</p>}
+        {active && !draft && (
+          <article>
+            <h3>
+              {active.type} · {active.source}
+            </h3>
+            {active.observation}
+            <p>Coach cue · {active.advice}</p>
+            <div className="row">
+              <button onClick={() => seek(active.start, true)}>Replay</button>
+              <button onClick={() => edit(active)}>Edit & annotate</button>
+              <button
+                onClick={() => save("review", { id: active.id, mode: "film" })}
+              >
+                {data.attempts.some(
+                  (a) => a.mode === "film" && a.item === active.id,
+                )
+                  ? "Studied ✓"
+                  : "Mark studied"}
+              </button>
+              <button
+                onClick={() =>
+                  save("item", {
+                    kind: "note",
+                    video: v.id,
+                    start: active.start,
+                    text: "Saved clip · " + active.type,
+                  })
+                }
+              >
+                Save clip
+              </button>
+              <Remove id={active.id} />
+            </div>
+          </article>
+        )}
+      </div>
       {draft && (
         <form
           onSubmit={async (e) => {
@@ -635,51 +617,40 @@ export function Room({ v, focus }: { v: Video; focus?: Clip }) {
           </div>
         </form>
       )}
-      <div className="row">
-        <input
-          placeholder="Personal note"
-          value={note}
-          onChange={(e) => N(e.target.value)}
-        />
-        <button
-          onClick={() => {
-            save("item", {
-              video: v.id,
-              kind: "note",
-              start: time,
-              text: note || "Bookmark",
-            });
-            N("");
-          }}
-        >
-          <Bookmark /> Bookmark
-        </button>
-      </div>
-      {data.items.map(
-        (n) =>
-          n.kind === "note" &&
-          n.video === v.id && (
-            <div className="row" key={n.id}>
-              <button onClick={() => seek(n.start)}>
-                {stamp(n.start)} · {n.text}
-              </button>
-              <Remove id={n.id} />
-            </div>
-          ),
-      )}
-      {plays.map((c) => (
-        <div key={c.id}>
-          <Evidence list={[c]} />
+      <div className="notes">
+        <div className="row">
+          <input
+            placeholder="Personal note"
+            value={note}
+            onChange={(e) => N(e.target.value)}
+          />
           <button
             onClick={() => {
-              seek(c.start);
-              edit(c);
+              save("item", {
+                video: v.id,
+                kind: "note",
+                start: time,
+                text: note || "Bookmark",
+              });
+              N("");
             }}
           >
-            Edit {c.type} · {stamp(c.start)}
+            <Bookmark /> Bookmark
           </button>
         </div>
-      ))}
+        {data.items.map(
+          (n) =>
+            n.kind === "note" &&
+            n.video === v.id && (
+              <div className="row" key={n.id}>
+                <button onClick={() => seek(n.start)}>
+                  {stamp(n.start)} · {n.text}
+                </button>
+                <Remove id={n.id} />
+              </div>
+            ),
+        )}
+      </div>
     </section>
   );
 }
